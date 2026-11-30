@@ -1,6 +1,7 @@
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sun, Timer, BarChart3, PictureInPicture2 } from 'lucide-react';
-import { fmt } from '../lib.js';
+import { fmt, remainingOf, useNow } from '../lib.js';
+import LogoMark from './LogoMark.jsx';
 
 const items = [
   { id: 'today', label: 'Today', icon: Sun, color: '#e89a0c' },
@@ -8,16 +9,17 @@ const items = [
   { id: 'insights', label: 'Insights', icon: BarChart3, color: '#2756f0' },
 ];
 
-export default function Sidebar({ view, setView, timer, remaining, miniOpen, onToggleMini }) {
+export default function Sidebar({ view, setView, timer, miniOpen, onToggleMini }) {
   const running = timer.mode !== 'idle';
+  // The sidebar only needs whole seconds, so it updates once a second instead of four times.
+  const now = useNow(running && !timer.paused, 1000);
+  const remaining = remainingOf(timer, now);
   return (
     <aside className="sidebar">
       <div className="logo">
-        <div className="logo-mark">
-          <Timer size={16} strokeWidth={2.4} />
-        </div>
+        <LogoMark size={30} />
         <div>
-          <div className="logo-name">Focus Ninja</div>
+          <div className="logo-name">Stint</div>
           <div className="logo-sub">Stay on one thing</div>
         </div>
       </div>

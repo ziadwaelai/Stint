@@ -25,7 +25,7 @@ const RULES = {
     'dbeaver', 'postman', 'insomnia', 'github', 'gitlab', 'bitbucket', 'jira', 'atlassian', 'confluence', 'stack overflow',
     'stackoverflow', 'docs', 'notion', 'figma', 'claude', 'chatgpt', 'aws', 'grafana', 'kibana', 'datadog', 'sentry',
     'k9s', 'lens', 'docker', 'excel', 'word', 'powerpoint', 'sheets', 'localhost', 'swagger', 'jenkins', 'argo',
-    'focus ninja', 'notepad', 'obsidian',
+    'stint', 'notepad', 'obsidian',
   ],
 };
 
@@ -36,7 +36,8 @@ export function isBrowser(seg) {
 /** Short name to group by: the website for browsers, the app name for everything else. */
 export function describe(seg) {
   if (seg.idle) return { key: 'Away', detail: '' };
-  if (/^electron$/i.test(seg.exe || '')) return { key: 'Focus Ninja', detail: seg.title };
+  // Our own window (older records may say "Focus Ninja", the app's previous name).
+  if (/^(electron|stint|focus ninja)$/i.test(seg.exe || '') || seg.app === 'Focus Ninja') return { key: 'Stint', detail: '' };
   if (isBrowser(seg)) {
     let t = (seg.title || '').replace(/[​-‏]/g, '').replace(BROWSER_SUFFIX, '').replace(/\s+and \d+ more pages?$/i, '').trim();
     const parts = t.split(/\s+[-—–|·]\s+/).map((s) => s.trim()).filter(Boolean);
@@ -149,7 +150,7 @@ export function demoDay(day) {
     [25, 'idea64', 'IntelliJ IDEA', 'orders-service – OrderSyncService.kt'],
     [6, 'chrome', 'Google Chrome', 'Shorts - YouTube - Google Chrome'],
     [18, 'idea64', 'IntelliJ IDEA', 'orders-service – OrderSyncServiceTest.kt'],
-    [12, 'slack', 'Slack', 'Slack | backend-team | Ananinja'],
+    [12, 'slack', 'Slack', 'Slack | backend-team | Acme'],
     [9, 'chrome', 'Google Chrome', 'Home / X - Google Chrome'],
     [20, 'chrome', 'Google Chrome', 'ORD-1432 Fix order sync - Jira - Google Chrome'],
     [5, 'idle', 'Away', ''],
@@ -159,7 +160,7 @@ export function demoDay(day) {
     [11, 'chrome', 'Google Chrome', 'Funny cats compilation - YouTube - Google Chrome'],
     [40, 'idle', 'Away', ''],
     [22, 'WindowsTerminal', 'Windows Terminal', 'kubectl logs orders'],
-    [16, 'chrome', 'Google Chrome', 'Pull request #212 · ananinja/orders · GitHub - Google Chrome'],
+    [16, 'chrome', 'Google Chrome', 'Pull request #212 · acme/orders · GitHub - Google Chrome'],
     [8, 'explorer', 'Windows Explorer', 'Downloads'],
     [13, 'chrome', 'Google Chrome', 'Instagram - Google Chrome'],
     [28, 'idea64', 'IntelliJ IDEA', 'orders-service – KafkaConsumer.kt'],

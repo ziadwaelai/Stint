@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api, IDLE, remainingOf, fmt, uid, usePersistent } from './lib.js';
-import Background from './components/Background.jsx';
+import { api, IDLE, isDesktop, remainingOf, fmt, uid, usePersistent } from './lib.js';
 import Sidebar from './components/Sidebar.jsx';
 import TodayView from './components/TodayView.jsx';
 import FocusView from './components/FocusView.jsx';
@@ -16,20 +15,18 @@ const pageMotion = {
 };
 
 export default function App() {
-  const [view, setView] = useState('today');
+  // `?view=focus` or `?view=insights` opens a specific screen (handy for screenshots and the browser preview).
+  const [view, setView] = useState(() => {
+    const v = new URLSearchParams(window.location.search).get('view');
+    return ['today', 'focus', 'insights'].includes(v) ? v : 'today';
+  });
   const [timer, setTimer] = usePersistent('fn.timer', IDLE);
   const [sessions, setSessions] = usePersistent('fn.sessions', []);
   const [plans, setPlans] = usePersistent('fn.plans', {});
   const [miniOpen, setMiniOpen] = useState(false);
   const [celebrate, setCelebrate] = useState(null);
-  const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
-    const i = setInterval(() => setNow(Date.now()), 250);
-    return () => clearInterval(i);
-  }, []);
-
-  const remaining = remainingOf(timer, now);
+  const running = timer.mode !== 'idle' && !timer.paused;
 
   const record = useCallback(
     (t, elapsedMs, completed) => {
@@ -69,27 +66,53 @@ export default function App() {
     );
 
   const stop = () => {
-    if (timer.mode === 'focus') record(timer, timer.durationMs - remaining, false);
+    if (timer.mode === 'focus') record(timer, timer.durationMs - remainingOf(timer, Date.now()), false);
     setTimer(IDLE);
   };
 
-  // Finish a session when the clock reaches zero.
+  // One alarm at the end of the session instead of checking the clock all the time.
   useEffect(() => {
-    if (timer.mode === 'idle' || timer.paused || remaining > 0) return;
-    const t = timer;
-    setTimer(IDLE);
-    if (t.mode === 'focus') {
-      record(t, t.durationMs, true);
-      api.notify('Focus complete 🎉', `Great work on "${t.task || 'your task'}". Time for a short break.`);
-      setCelebrate({ type: 'focus', task: t.task, minutes: Math.round(t.durationMs / 60000) });
-      setView('focus');
-    } else {
-      api.notify('Break is over ☀️', 'Ready for the next focus session?');
-      setCelebrate({ type: 'break' });
-    }
-  }, [remaining, timer, record, setTimer]);
+    if (!running) return undefined;
+    const finish = () => {
+      const t = timer;
+      setTimer(IDLE);
+      if (t.mode === 'focus') {
+        record(t, t.durationMs, true);
+        api.notify('Focus session complete', `Nice work on "${t.task || 'your task'}". Take a short break.`);
+        setCelebrate({ type: 'focus', task: t.task, minutes: Math.round(t.durationMs / 60000) });
+        setView('focus');
+      } else {
+        api.notify('Break is over', 'Ready for the next focus session?');
+        setCelebrate({ type: 'break' });
+      }
+    };
+    const id = setTimeout(finish, Math.max(0, timer.endAt - Date.now()));
+    return () => clearTimeout(id);
+  }, [running, timer, record, setTimer]);
 
-  // Keep the floating mini timer in sync.
+  // Window title shows the countdown; updated directly, without re-rendering React.
+  useEffect(() => {
+    if (timer.mode === 'idle') {
+      document.title = 'Stint';
+      return undefined;
+    }
+    const update = () => {
+      document.title = `${fmt(remainingOf(timer, Date.now()))} left on ${timer.task || 'focus'}`;
+    };
+    update();
+    if (timer.paused) return undefined;
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [timer]);
+
+  // Browser-only demo (`?view=focus&demo=1`): shows a session 60% done, for screenshots. Ignored in the desktop app.
+  useEffect(() => {
+    if (isDesktop || !new URLSearchParams(window.location.search).has('demo')) return;
+    const total = 25 * 60000;
+    setTimer({ mode: 'focus', task: 'Fix the order sync bug', durationMs: total, endAt: Date.now() + total * 0.4, remainingMs: total * 0.4, paused: false, startedAt: Date.now() - total * 0.6 });
+  }, [setTimer]);
+
+  // Keep the floating timer in sync.
   useEffect(() => {
     api.sendState(timer);
   }, [timer]);
@@ -112,17 +135,12 @@ export default function App() {
     setMiniOpen(!miniOpen);
   };
 
-  useEffect(() => {
-    document.title = timer.mode === 'idle' ? 'Focus Ninja' : `${fmt(remaining)} left on ${timer.task || 'focus'}`;
-  }, [remaining, timer]);
-
-  const shared = { timer, remaining, sessions, plans, setPlans, onStart: start };
+  const shared = { timer, sessions, plans, setPlans, onStart: start };
 
   return (
     <div className={`app mode-${timer.mode}`}>
-      <Background mode={timer.mode === 'break' ? 'break' : 'focus'} active={timer.mode !== 'idle' && !timer.paused} />
       <div className="titlebar" />
-      <Sidebar view={view} setView={setView} timer={timer} remaining={remaining} miniOpen={miniOpen} onToggleMini={toggleMini} />
+      <Sidebar view={view} setView={setView} timer={timer} miniOpen={miniOpen} onToggleMini={toggleMini} />
       <main className="content">
         <AnimatePresence mode="wait">
           <motion.div key={view} className="page" {...pageMotion}>

@@ -27,6 +27,33 @@ export const isDesktop = Boolean(window.focusApi);
 
 export const IDLE = { mode: 'idle', task: '', durationMs: 0, endAt: 0, remainingMs: 0, paused: false, startedAt: 0 };
 
+/** Current time that re-renders only the component using it, and only while `enabled` and visible. */
+export function useNow(enabled, ms = 250) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let id = null;
+    const start = () => {
+      if (id === null && !document.hidden) {
+        setNow(Date.now());
+        id = setInterval(() => setNow(Date.now()), ms);
+      }
+    };
+    const stop = () => {
+      if (id !== null) clearInterval(id);
+      id = null;
+    };
+    const onVis = () => (document.hidden ? stop() : start());
+    start();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      stop();
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [enabled, ms]);
+  return now;
+}
+
 export function remainingOf(timer, now) {
   if (!timer || timer.mode === 'idle') return 0;
   return timer.paused ? timer.remainingMs : Math.max(0, timer.endAt - now);

@@ -290,8 +290,8 @@ export default function ActivityPanel({ day, isToday }) {
             <b>{isToday ? 'Nothing recorded yet today' : 'Nothing was recorded on this day'}</b>
             <p className="muted">
               {isToday
-                ? 'Keep Focus Ninja running, in the window or the tray, and this fills in as you work.'
-                : 'Focus Ninja only records while it is running. Pick another day with the arrows above.'}
+                ? 'Keep Stint running, in the window or the tray, and this fills in as you work.'
+                : 'Stint only records while it is running. Pick another day with the arrows above.'}
             </p>
           </div>
         </div>

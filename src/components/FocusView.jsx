@@ -3,9 +3,11 @@ import { Pause, Play, Square, Plus, PictureInPicture2, Coffee } from 'lucide-rea
 import Dial from './Dial.jsx';
 import RollingTime from './RollingTime.jsx';
 import StartForm from './StartForm.jsx';
-import { fmt } from '../lib.js';
+import { fmt, remainingOf, useNow } from '../lib.js';
 
-export default function FocusView({ timer, remaining, onStart, onTogglePause, onStop, onAddFive, miniOpen, onToggleMini }) {
+export default function FocusView({ timer, onStart, onTogglePause, onStop, onAddFive, miniOpen, onToggleMini }) {
+  const now = useNow(timer.mode !== 'idle' && !timer.paused, 250);
+  const remaining = remainingOf(timer, now);
   if (timer.mode === 'idle') {
     return (
       <div className="focus-idle">

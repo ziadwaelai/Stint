@@ -1,4 +1,4 @@
-// Draws the tray icon (a violet-to-pink gradient dot) as a PNG, so no image file is needed.
+// Draws the app/tray icon (a graphite stopwatch face with a red marker) as a PNG, so no image file is needed.
 const zlib = require('zlib');
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
@@ -22,32 +22,52 @@ function chunk(type, data) {
   return Buffer.concat([len, body, crc]);
 }
 
+const GRAPHITE = [28, 33, 43];
+const WHITE = [255, 255, 255];
+const SIGNAL = [238, 61, 36];
+const cover = (v) => Math.max(0, Math.min(1, v + 0.5));
+
+// The Stint mark: a graphite disc with a timer ring. Two thirds of the ring is a red progress arc
+// (a stint in progress) with a round cap; the rest is a faint track. A white dot marks the center.
 function makeIconPng(size = 32) {
-  const from = [139, 92, 246];
-  const to = [236, 72, 153];
   const row = size * 4 + 1;
   const raw = Buffer.alloc(row * size);
-  const r = size / 2 - 1;
+  const c = size / 2;
+  const R = size / 2 - 0.5;
+  const ringR = R * 0.58;
+  const ringW = Math.max(R * 0.16, 1.2);
+  const arcEnd = (2 / 3) * 2 * Math.PI; // clockwise from 12 o'clock
+  const capX = c + ringR * Math.sin(arcEnd);
+  const capY = c - ringR * Math.cos(arcEnd);
+  const centerR = R * 0.12;
+  const TRACK = [74, 81, 94];
+
   for (let y = 0; y < size; y++) {
     raw[y * row] = 0;
     for (let x = 0; x < size; x++) {
-      const dx = x + 0.5 - size / 2;
-      const dy = y + 0.5 - size / 2;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      const alpha = Math.max(0, Math.min(1, r - dist + 0.5));
-      const t = (x + y) / (2 * size);
+      const px = x + 0.5;
+      const py = y + 0.5;
+      const dx = px - c;
+      const dy = py - c;
+      const d = Math.hypot(dx, dy);
+      const disc = cover(R - d);
+      const ring = cover(ringW / 2 - Math.abs(d - ringR));
+      let a = Math.atan2(dx, -dy); // 0 at 12 o'clock, clockwise
+      if (a < 0) a += 2 * Math.PI;
+      const onArc = a <= arcEnd ? 1 : 0;
+      const startCap = cover(ringW / 2 - Math.hypot(px - c, py - (c - ringR)));
+      const endCap = cover(ringW / 2 - Math.hypot(px - capX, py - capY));
+      const red = Math.max(ring * onArc, startCap, endCap);
+      const center = cover(centerR - d);
+      let col = GRAPHITE;
+      col = col.map((v, i) => v + (TRACK[i] - v) * ring);
+      col = col.map((v, i) => v + (SIGNAL[i] - v) * red);
+      col = col.map((v, i) => v + (WHITE[i] - v) * center);
       const i = y * row + 1 + x * 4;
-      raw[i] = Math.round(from[0] + (to[0] - from[0]) * t);
-      raw[i + 1] = Math.round(from[1] + (to[1] - from[1]) * t);
-      raw[i + 2] = Math.round(from[2] + (to[2] - from[2]) * t);
-      // small white center dot
-      const inner = Math.max(0, Math.min(1, size * 0.16 - dist + 0.5));
-      if (inner > 0) {
-        raw[i] = Math.round(raw[i] + (255 - raw[i]) * inner);
-        raw[i + 1] = Math.round(raw[i + 1] + (255 - raw[i + 1]) * inner);
-        raw[i + 2] = Math.round(raw[i + 2] + (255 - raw[i + 2]) * inner);
-      }
-      raw[i + 3] = Math.round(alpha * 255);
+      raw[i] = Math.round(col[0]);
+      raw[i + 1] = Math.round(col[1]);
+      raw[i + 2] = Math.round(col[2]);
+      raw[i + 3] = Math.round(disc * 255);
     }
   }
   const ihdr = Buffer.alloc(13);
@@ -64,3 +84,11 @@ function makeIconPng(size = 32) {
 }
 
 module.exports = { makeIconPng };
+
+// `node electron/icon.cjs out.png 256` writes an icon file (used for the installer icon).
+if (require.main === module) {
+  const [out = 'build/icon.png', size = '256'] = process.argv.slice(2);
+  require('fs').mkdirSync(require('path').dirname(out), { recursive: true });
+  require('fs').writeFileSync(out, makeIconPng(Number(size)));
+  console.log(`wrote ${out}`);
+}

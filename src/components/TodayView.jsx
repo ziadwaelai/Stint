@@ -1,10 +1,61 @@
+import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play } from 'lucide-react';
 import StartForm from './StartForm.jsx';
-import { dayKey, emptyPlan, greeting, streakOf } from '../lib.js';
+import { dayKey, emptyPlan, greeting, streakOf, usePersistent } from '../lib.js';
 
-const USER_NAME = 'Ziad';
 const GRASS = '#18a065';
+
+// Greeting with the user's own name, which they type once and can change by clicking it.
+function Greeting() {
+  const [name, setName] = usePersistent('fn.name', '');
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  const save = (e) => {
+    e.preventDefault();
+    setName(draft.trim());
+    setEditing(false);
+  };
+
+  if (editing || !name) {
+    return (
+      <form className="name-form" onSubmit={save}>
+        <h1>{greeting()},</h1>
+        <input
+          className="name-input"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onFocus={() => setEditing(true)}
+          placeholder="your name"
+          aria-label="Your name"
+          maxLength={30}
+          autoFocus={editing}
+        />
+        {editing && (
+          <button type="submit" className="btn-soft name-save">
+            Save
+          </button>
+        )}
+      </form>
+    );
+  }
+  return (
+    <h1>
+      {greeting()},{' '}
+      <button
+        className="name-btn"
+        onClick={() => {
+          setDraft(name);
+          setEditing(true);
+        }}
+        title="Change your name"
+      >
+        {name}
+      </button>
+    </h1>
+  );
+}
 
 function Check({ done }) {
   return (
@@ -66,9 +117,7 @@ export default function TodayView({ sessions, plans, setPlans, onStart, timer })
   return (
     <div className="today">
       <header className="page-header">
-        <h1>
-          {greeting()}, {USER_NAME}
-        </h1>
+        <Greeting />
         <p className="sub">{dateLabel}. Pick three things that matter today, then work on one at a time.</p>
       </header>
 

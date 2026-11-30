@@ -12,8 +12,9 @@ function dayKey(ts) {
 }
 
 class Tracker {
-  constructor(dir) {
+  constructor(dir, exePath) {
     this.dir = dir;
+    this.exePath = exePath;
     fs.mkdirSync(dir, { recursive: true });
     this.days = new Map();
     this.dirty = new Set();
@@ -48,9 +49,14 @@ class Tracker {
   }
 
   spawnProbe() {
-    const script = fs.readFileSync(path.join(__dirname, 'tracker.ps1'), 'utf8');
-    const encoded = Buffer.from(script, 'utf16le').toString('base64');
-    this.proc = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded], { windowsHide: true });
+    // stint-tracker.exe is a tiny native helper (see tracker.cs), built by `npm run build:tracker`.
+    if (!fs.existsSync(this.exePath)) {
+      console.error(`Activity tracker not found at ${this.exePath}. Run "npm run build:tracker".`);
+      this.running = false;
+      return;
+    }
+    this.proc = spawn(this.exePath, ['2000'], { windowsHide: true });
+    this.proc.on('error', () => {});
     this.proc.stdout.setEncoding('utf8');
     this.proc.stdout.on('data', (chunk) => {
       this.buf += chunk;
@@ -88,10 +94,10 @@ class Tracker {
     const idle = s.i >= IDLE_LIMIT_SEC || /^LockApp$/i.test(exe);
     let app = idle ? 'Away' : s.d || exe || 'Unknown';
     let title = idle ? '' : String(s.t || '').slice(0, 200);
-    if (/^electron$/i.test(exe)) {
+    if (/^(electron|stint|focus ninja)$/i.test(exe)) {
       // Our own window shows a ticking countdown in its title; keep it as one entry.
-      app = 'Focus Ninja';
-      title = 'Focus Ninja';
+      app = 'Stint';
+      title = 'Stint';
     }
     const c = this.current;
 

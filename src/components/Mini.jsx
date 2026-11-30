@@ -3,24 +3,19 @@ import { motion } from 'framer-motion';
 import { Pause, Play, Maximize2, X } from 'lucide-react';
 import Ring from './Ring.jsx';
 import RollingTime from './RollingTime.jsx';
-import { api, fmt, remainingOf } from '../lib.js';
+import { api, fmt, remainingOf, useNow } from '../lib.js';
 
 export default function Mini() {
   const [timer, setTimer] = useState(null);
-  const [now, setNow] = useState(Date.now());
 
   useEffect(() => {
     document.body.classList.add('mini-body');
     api.getState().then((s) => s && setTimer(s));
-    const off = api.onState(setTimer);
-    const i = setInterval(() => setNow(Date.now()), 250);
-    return () => {
-      off();
-      clearInterval(i);
-    };
+    return api.onState(setTimer);
   }, []);
 
   const idle = !timer || timer.mode === 'idle';
+  const now = useNow(!idle && !timer.paused, 250);
   const remaining = remainingOf(timer, now);
   const progress = idle || !timer.durationMs ? 0 : 1 - remaining / timer.durationMs;
 
@@ -45,7 +40,7 @@ export default function Mini() {
           </button>
         )}
         {idle && (
-          <button className="mini-btn mini-start" onClick={() => api.miniCommand('open')} title="Open Focus Ninja to start a session">
+          <button className="mini-btn mini-start" onClick={() => api.miniCommand('open')} title="Open Stint to start a session">
             <Play size={14} fill="currentColor" />
           </button>
         )}
