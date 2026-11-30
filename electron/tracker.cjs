@@ -87,8 +87,12 @@ class Tracker {
     const exe = s.p || '';
     const idle = s.i >= IDLE_LIMIT_SEC || /^LockApp$/i.test(exe);
     let app = idle ? 'Away' : s.d || exe || 'Unknown';
-    if (/^electron$/i.test(exe)) app = 'Focus Ninja';
-    const title = idle ? '' : String(s.t || '').slice(0, 200);
+    let title = idle ? '' : String(s.t || '').slice(0, 200);
+    if (/^electron$/i.test(exe)) {
+      // Our own window shows a ticking countdown in its title; keep it as one entry.
+      app = 'Focus Ninja';
+      title = 'Focus Ninja';
+    }
     const c = this.current;
 
     if (c && now - c.end < JOIN_GAP_MS && c.idle === idle && (idle || (c.exe === exe && c.title === title))) {
