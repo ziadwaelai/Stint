@@ -91,10 +91,10 @@ function createMain() {
     height: 760,
     minWidth: 940,
     minHeight: 640,
-    backgroundColor: '#0b0a1a',
+    backgroundColor: '#e8ecf1',
     title: 'Focus Ninja',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { color: '#0b0a1a', symbolColor: '#cfc9ff', height: 44 },
+    titleBarOverlay: { color: '#e8ecf1', symbolColor: '#1c212b', height: 44 },
     show: false,
     webPreferences: { preload: PRELOAD },
   });

@@ -1,11 +1,11 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sun, Target, BarChart3, Zap, PictureInPicture2 } from 'lucide-react';
+import { Sun, Timer, BarChart3, PictureInPicture2 } from 'lucide-react';
 import { fmt } from '../lib.js';
 
 const items = [
-  { id: 'today', label: 'Today', icon: Sun, color: '#fb923c' },
-  { id: 'focus', label: 'Focus', icon: Target, color: '#ec4899' },
-  { id: 'insights', label: 'Insights', icon: BarChart3, color: '#22d3ee' },
+  { id: 'today', label: 'Today', icon: Sun, color: '#e89a0c' },
+  { id: 'focus', label: 'Focus', icon: Timer, color: '#ee3d24' },
+  { id: 'insights', label: 'Insights', icon: BarChart3, color: '#2756f0' },
 ];
 
 export default function Sidebar({ view, setView, timer, remaining, miniOpen, onToggleMini }) {
@@ -13,9 +13,9 @@ export default function Sidebar({ view, setView, timer, remaining, miniOpen, onT
   return (
     <aside className="sidebar">
       <div className="logo">
-        <motion.div className="logo-mark" whileHover={{ rotate: -12, scale: 1.08 }} transition={{ type: 'spring', stiffness: 400, damping: 12 }}>
-          <Zap size={18} strokeWidth={2.6} />
-        </motion.div>
+        <div className="logo-mark">
+          <Timer size={16} strokeWidth={2.4} />
+        </div>
         <div>
           <div className="logo-name">Focus Ninja</div>
           <div className="logo-sub">Stay on one thing</div>
@@ -58,7 +58,7 @@ export default function Sidebar({ view, setView, timer, remaining, miniOpen, onT
         </AnimatePresence>
         <motion.button className={`mini-toggle ${miniOpen ? 'on' : ''}`} onClick={onToggleMini} whileTap={{ scale: 0.96 }}>
           <PictureInPicture2 size={16} />
-          <span>{miniOpen ? 'Hide mini timer' : 'Show mini timer'}</span>
+          <span>{miniOpen ? 'Hide floating timer' : 'Show floating timer'}</span>
         </motion.button>
       </div>
     </aside>

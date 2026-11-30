@@ -9,10 +9,10 @@ import InsightsView from './components/InsightsView.jsx';
 import Celebration from './components/Celebration.jsx';
 
 const pageMotion = {
-  initial: { opacity: 0, y: 18, filter: 'blur(8px)' },
-  animate: { opacity: 1, y: 0, filter: 'blur(0px)' },
-  exit: { opacity: 0, y: -12, filter: 'blur(6px)' },
-  transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] },
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: { duration: 0.15 },
 };
 
 export default function App() {
@@ -113,7 +113,7 @@ export default function App() {
   };
 
   useEffect(() => {
-    document.title = timer.mode === 'idle' ? 'Focus Ninja' : `${fmt(remaining)} · ${timer.task || 'Focus'}`;
+    document.title = timer.mode === 'idle' ? 'Focus Ninja' : `${fmt(remaining)} left on ${timer.task || 'focus'}`;
   }, [remaining, timer]);
 
   const shared = { timer, remaining, sessions, plans, setPlans, onStart: start };

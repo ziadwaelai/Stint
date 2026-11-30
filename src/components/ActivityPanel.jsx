@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Activity, AlertTriangle, ChevronDown, Monitor, Globe, Radio, PauseCircle, Sparkles, TrendingUp, Flame } from 'lucide-react';
+import { AlertTriangle, ChevronDown, Monitor, Globe, Radio, PauseCircle } from 'lucide-react';
 import { api, isDesktop, fmtClock, usePersistent } from '../lib.js';
 import { analyze, CATS, CAT_ORDER, demoDay, hourLabel, nextCat } from '../activity.js';
 
@@ -13,11 +13,8 @@ function fmtDur(ms) {
   return m ? `${h}h ${m}m` : `${h}h`;
 }
 
-const fade = (i = 0) => ({
-  initial: { opacity: 0, y: 14 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.45, delay: 0.05 * i, ease: [0.22, 1, 0.36, 1] },
-});
+// Sections appear without entrance animations; only the charts grow in once.
+const fade = () => ({});
 
 function useActivity(day, isToday) {
   const [segments, setSegments] = useState(null);
@@ -271,10 +268,8 @@ export default function ActivityPanel({ day, isToday }) {
   const head = (
     <div className="section-head">
       <div>
-        <h2>
-          <Activity size={18} /> Where your time went
-        </h2>
-        <p className="muted small">Recorded automatically from the app or website in front of you.</p>
+        <h2>Computer activity</h2>
+        <p className="muted small">Recorded every few seconds from the app or website in front of you.</p>
       </div>
       <div className="section-actions">
         {!isDesktop && <span className="demo-badge">Demo data</span>}
@@ -289,14 +284,14 @@ export default function ActivityPanel({ day, isToday }) {
     return (
       <section className="activity">
         {head}
-        <div className="card empty-activity">
-          <Sparkles size={22} />
+        <div className="panel empty-activity">
+          <Monitor size={22} />
           <div>
-            <b>{isToday ? 'Tracking has started' : 'No activity recorded this day'}</b>
+            <b>{isToday ? 'Nothing recorded yet today' : 'Nothing was recorded on this day'}</b>
             <p className="muted">
               {isToday
-                ? 'Keep Focus Ninja open (or in the tray) and your timeline will fill up as you work.'
-                : 'Pick another day, or keep the app running so it can record.'}
+                ? 'Keep Focus Ninja running, in the window or the tray, and this fills in as you work.'
+                : 'Focus Ninja only records while it is running. Pick another day with the arrows above.'}
             </p>
           </div>
         </div>
@@ -305,46 +300,43 @@ export default function ActivityPanel({ day, isToday }) {
   }
 
   const wasters = a.apps.filter((g) => g.cat === 'distracting').slice(0, 3);
-  const scoreColor = a.score >= 60 ? '#34d399' : a.score >= 35 ? '#facc15' : '#f43f5e';
+  const scoreColor = a.score >= 60 ? '#18a065' : a.score >= 35 ? '#c47f00' : '#ee3d24';
 
-  const stats = [
-    { label: 'Active on PC', value: fmtDur(a.activeMs), icon: Monitor, c: '#a78bfa', sub: `${fmtClock(a.first)} – ${fmtClock(a.last)}` },
-    { label: 'Productive', value: fmtDur(a.totals.productive), icon: TrendingUp, c: '#34d399', sub: 'coding, docs, tools' },
-    { label: 'Wasted', value: fmtDur(a.totals.distracting), icon: Flame, c: '#f43f5e', sub: 'social, video, chat' },
-    { label: 'Focus score', value: `${a.score}%`, icon: Sparkles, c: scoreColor, sub: 'productive ÷ active' },
+  const readout = [
+    { label: 'on the computer', value: fmtDur(a.activeMs), sub: `${fmtClock(a.first)} to ${fmtClock(a.last)}` },
+    { label: 'productive', value: fmtDur(a.totals.productive), sub: 'Coding, docs and work tools' },
+    { label: 'on distractions', value: fmtDur(a.totals.distracting), sub: 'Social, video and chat apps', color: a.totals.distracting ? '#ee3d24' : undefined },
+    { label: 'focus score', value: `${a.score}%`, sub: 'Share of active time that was productive', color: scoreColor },
   ];
 
   return (
     <section className="activity">
       {head}
 
-      <div className="stats">
-        {stats.map((s, i) => (
-          <motion.div key={s.label} className="stat card" {...fade(i)}>
-            <div className="stat-icon soft" style={{ '--c': s.c }}>
-              <s.icon size={18} strokeWidth={2.4} />
-            </div>
-            <div className="stat-value" style={i === 3 ? { color: s.c } : undefined}>
+      <div className="readout">
+        {readout.map((s) => (
+          <div key={s.label} className="readout-item">
+            <div className="readout-value" style={s.color ? { color: s.color } : undefined}>
               {s.value}
             </div>
-            <div className="stat-label">{s.label}</div>
-            <div className="stat-sub">{s.sub}</div>
-          </motion.div>
+            <div className="readout-label">{s.label}</div>
+            <div className="readout-sub">{s.sub}</div>
+          </div>
         ))}
       </div>
 
       {wasters.length > 0 && (
-        <motion.div className="card waste-card" {...fade(2)}>
+        <div className="waste-card">
           <div className="waste-icon">
-            <AlertTriangle size={20} />
+            <AlertTriangle size={18} />
           </div>
           <div className="waste-body">
             <div className="waste-title">
-              You lost <b>{fmtDur(a.totals.distracting)}</b> to distractions
+              <b>{fmtDur(a.totals.distracting)}</b> went to distractions.
               {a.worstHour !== null && (
                 <>
                   {' '}
-                  — worst around <b>{hourLabel(a.worstHour)}</b>
+                  The worst hour started at <b>{hourLabel(a.worstHour)}</b>.
                 </>
               )}
             </div>
@@ -356,35 +348,33 @@ export default function ActivityPanel({ day, isToday }) {
               ))}
             </div>
           </div>
-        </motion.div>
+        </div>
       )}
 
-      <motion.div className="card" {...fade(3)}>
-        <div className="card-head">
-          <h2>Your day, minute by minute</h2>
-          <span className="muted small">Hover the bar to see what you were doing</span>
+      <div className="panel">
+        <div className="panel-head">
+          <h2>Timeline</h2>
+          <span className="small">Point at the bar to see what you were doing</span>
         </div>
         <DayStrip a={a} isToday={isToday} />
         <SplitBar a={a} />
-      </motion.div>
+      </div>
 
-      <>
-        <motion.div className="card" {...fade(4)}>
-          <div className="card-head">
-            <h2>Hour by hour</h2>
-            <span className="muted small">Minutes active each hour</span>
-          </div>
-          <HourlyChart a={a} isToday={isToday} />
-        </motion.div>
+      <div className="panel">
+        <div className="panel-head">
+          <h2>Each hour</h2>
+          <span className="small">Bar height shows minutes active in that hour</span>
+        </div>
+        <HourlyChart a={a} isToday={isToday} />
+      </div>
 
-        <motion.div className="card" {...fade(5)}>
-          <div className="card-head">
-            <h2>Top apps & sites</h2>
-            <span className="muted small">Click a label to re-categorize</span>
-          </div>
-          <AppList a={a} onCycle={onCycle} />
-        </motion.div>
-      </>
+      <div className="panel">
+        <div className="panel-head">
+          <h2>Apps and websites</h2>
+          <span className="small">Click a category to change it</span>
+        </div>
+        <AppList a={a} onCycle={onCycle} />
+      </div>
     </section>
   );
 }

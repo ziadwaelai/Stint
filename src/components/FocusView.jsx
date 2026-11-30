@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
-import { Pause, Play, Square, Plus, PictureInPicture2, Coffee, Target } from 'lucide-react';
-import Ring from './Ring.jsx';
+import { Pause, Play, Square, Plus, PictureInPicture2, Coffee } from 'lucide-react';
+import Dial from './Dial.jsx';
 import RollingTime from './RollingTime.jsx';
 import StartForm from './StartForm.jsx';
 import { fmt } from '../lib.js';
@@ -9,14 +9,17 @@ export default function FocusView({ timer, remaining, onStart, onTogglePause, on
   if (timer.mode === 'idle') {
     return (
       <div className="focus-idle">
-        <motion.div className="hero-icon" animate={{ rotate: [0, -6, 6, 0], y: [0, -6, 0] }} transition={{ duration: 5, repeat: Infinity, ease: 'easeInOut' }}>
-          <Target size={34} strokeWidth={2.2} />
-        </motion.div>
-        <h1 className="hero-title">
-          Ready to <span className="grad-text">focus</span>?
-        </h1>
-        <p className="hero-sub">Pick one task. Close the other tabs. Let's go.</p>
-        <div className="card focus-start-card">
+        <div className="idle-dial">
+          <Dial progress={0} size={300} showHand={false} />
+          <div className="ring-center">
+            <div className="big-time" style={{ fontSize: 60, color: '#929aa8' }}>
+              00:00
+            </div>
+          </div>
+        </div>
+        <div>
+          <h1 className="hero-title">One task. One timer.</h1>
+          <p className="hero-sub">Write down what you'll work on, pick a length, and keep everything else closed until the dial fills up.</p>
           <StartForm onStart={onStart} />
         </div>
       </div>
@@ -28,67 +31,48 @@ export default function FocusView({ timer, remaining, onStart, onTogglePause, on
 
   return (
     <div className="focus-stage">
-      <motion.div
-        className={`mode-pill ${timer.mode}`}
-        initial={{ opacity: 0, y: -10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-      >
-        {isBreak ? <Coffee size={15} /> : <span className={`live-dot ${timer.paused ? 'paused' : ''}`} />}
-        {timer.paused ? 'Paused' : isBreak ? 'Break time — relax your eyes' : 'Focus session'}
-      </motion.div>
+      <div className={`mode-pill ${timer.mode}`}>
+        {isBreak ? <Coffee size={14} /> : <span className={`live-dot ${timer.paused ? 'paused' : ''}`} />}
+        {timer.paused ? 'Paused' : isBreak ? 'Break. Look away from the screen.' : 'Focusing'}
+      </div>
 
-      <motion.div
-        className="ring-wrap"
-        initial={{ scale: 0.85, opacity: 0 }}
-        animate={{ scale: 1, opacity: timer.paused ? 0.6 : 1 }}
-        transition={{ type: 'spring', stiffness: 160, damping: 18 }}
-      >
-        <motion.div
-          className="ring-breath"
-          animate={timer.paused ? { scale: 1 } : { scale: [1, 1.025, 1] }}
-          transition={{ duration: 4, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          <Ring progress={progress} size={340} stroke={18} mode={timer.mode} />
-        </motion.div>
+      <div className="ring-wrap" style={{ opacity: timer.paused ? 0.55 : 1, transition: 'opacity .3s' }}>
+        <div className="ring-breath">
+          <Dial progress={progress} size={380} mode={timer.mode} />
+        </div>
         <div className="ring-center">
           <RollingTime text={fmt(remaining)} className="big-time" />
-          <div className="ring-task" title={timer.task}>{timer.task}</div>
+          <div className="ring-task" title={timer.task}>
+            {timer.task}
+          </div>
           <div className="ring-percent">{Math.floor(progress * 100)}% done</div>
         </div>
-      </motion.div>
+      </div>
 
-      <motion.div className="controls" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }}>
-        <motion.button className="ctrl-btn" onClick={onAddFive} whileHover={{ y: -2 }} whileTap={{ scale: 0.92 }} title="Add 5 minutes">
-          <Plus size={18} />
+      <div className="controls">
+        <motion.button className="ctrl-btn" onClick={onAddFive} whileTap={{ scale: 0.92 }} title="Add 5 minutes">
+          <Plus size={17} />
           <span>5 min</span>
         </motion.button>
         <motion.button
           className={`ctrl-main ${timer.mode}`}
           onClick={onTogglePause}
-          whileHover={{ scale: 1.06 }}
-          whileTap={{ scale: 0.9 }}
+          whileTap={{ scale: 0.92 }}
           title={timer.paused ? 'Resume' : 'Pause'}
+          aria-label={timer.paused ? 'Resume' : 'Pause'}
         >
-          {timer.paused ? <Play size={28} fill="currentColor" /> : <Pause size={28} fill="currentColor" />}
+          {timer.paused ? <Play size={26} fill="currentColor" /> : <Pause size={26} fill="currentColor" />}
         </motion.button>
-        <motion.button className="ctrl-btn danger" onClick={onStop} whileHover={{ y: -2 }} whileTap={{ scale: 0.92 }} title="Stop session">
-          <Square size={16} fill="currentColor" />
+        <motion.button className="ctrl-btn danger" onClick={onStop} whileTap={{ scale: 0.92 }} title="Stop session">
+          <Square size={14} fill="currentColor" />
           <span>Stop</span>
         </motion.button>
-      </motion.div>
+      </div>
 
-      <motion.button
-        className={`ghost-btn ${miniOpen ? 'on' : ''}`}
-        onClick={onToggleMini}
-        whileTap={{ scale: 0.96 }}
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.3 }}
-      >
+      <button className={`ghost-btn ${miniOpen ? 'on' : ''}`} onClick={onToggleMini}>
         <PictureInPicture2 size={16} />
-        {miniOpen ? 'Mini timer is on — it stays on top of every window' : 'Pop out a mini timer that stays on top'}
-      </motion.button>
+        {miniOpen ? 'Hide the floating timer' : 'Show a floating timer over other windows'}
+      </button>
     </div>
   );
 }

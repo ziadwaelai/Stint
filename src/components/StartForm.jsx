@@ -3,10 +3,10 @@ import { motion } from 'framer-motion';
 import { Play } from 'lucide-react';
 
 const presets = [
-  { m: 15, label: 'Quick', color: '#22d3ee' },
-  { m: 25, label: 'Pomodoro', color: '#ec4899' },
-  { m: 50, label: 'Deep work', color: '#8b5cf6' },
-  { m: 90, label: 'Flow', color: '#fb923c' },
+  { m: 15, label: 'Quick' },
+  { m: 25, label: 'Pomodoro' },
+  { m: 50, label: 'Deep work' },
+  { m: 90, label: 'Long run' },
 ];
 
 export default function StartForm({ onStart, defaultTask = '', compact = false }) {
@@ -21,30 +21,42 @@ export default function StartForm({ onStart, defaultTask = '', compact = false }
         onStart(task.trim() || 'Focus time', minutes);
       }}
     >
-      <label className="field-label" htmlFor="task">What will you focus on?</label>
+      <label className="field-label" htmlFor="task">
+        What will you work on?
+      </label>
       <input
         id="task"
         className="text-input"
-        placeholder="e.g. Fix the order sync bug"
+        placeholder="Fix the order sync bug"
         value={task}
         onChange={(e) => setTask(e.target.value)}
         autoComplete="off"
       />
-      <div className="chips">
+      <div className="chips" role="radiogroup" aria-label="Session length">
         {presets.map((p) => {
           const active = minutes === p.m;
           return (
-            <button type="button" key={p.m} className={`chip ${active ? 'active' : ''}`} style={{ '--c': p.color }} onClick={() => setMinutes(p.m)}>
-              {active && <motion.span layoutId="chip-active" className="chip-bg" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
-              <span className="chip-min">{p.m}</span>
-              <span className="chip-label">min · {p.label}</span>
+            <button
+              type="button"
+              key={p.m}
+              role="radio"
+              aria-checked={active}
+              className={`chip ${active ? 'active' : ''}`}
+              onClick={() => setMinutes(p.m)}
+            >
+              {active && <motion.span layoutId="chip-active" className="chip-bg" transition={{ type: 'spring', stiffness: 500, damping: 40 }} />}
+              <span className="chip-min">
+                {p.m}
+                <small>min</small>
+              </span>
+              <span className="chip-label">{p.label}</span>
             </button>
           );
         })}
       </div>
-      <motion.button type="submit" className="btn-primary" whileHover={{ scale: 1.02, y: -1 }} whileTap={{ scale: 0.97 }}>
-        <Play size={18} fill="currentColor" />
-        Start focusing
+      <motion.button type="submit" className="btn-primary" whileTap={{ scale: 0.98 }}>
+        <Play size={16} fill="currentColor" />
+        Start {minutes} minutes
       </motion.button>
     </form>
   );

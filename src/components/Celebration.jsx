@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Coffee, Repeat, Sparkles, Target } from 'lucide-react';
 
-const COLORS = ['#8b5cf6', '#ec4899', '#fb923c', '#facc15', '#22d3ee', '#34d399'];
+const COLORS = ['#ee3d24', '#2756f0', '#18a065', '#e89a0c', '#1c212b'];
 
 function Burst() {
   const pieces = useMemo(

@@ -32,16 +32,21 @@ export default function Mini() {
       transition={{ type: 'spring', stiffness: 300, damping: 24 }}
     >
       <div className="mini-ring">
-        <Ring progress={progress} size={58} stroke={6} mode={idle ? 'focus' : timer.mode} glow={false} />
+        <Ring progress={progress} size={58} stroke={6} mode={idle ? 'focus' : timer.mode} />
       </div>
       <div className="mini-info">
-        {idle ? <div className="mini-time">--:--</div> : <RollingTime text={fmt(remaining)} className="mini-time" />}
-        <div className="mini-task">{idle ? 'No session running' : timer.paused ? `Paused · ${timer.task}` : timer.task}</div>
+        {idle ? <div className="mini-time idle-time">00:00</div> : <RollingTime text={fmt(remaining)} className="mini-time" />}
+        <div className="mini-task">{idle ? 'Ready when you are' : timer.paused ? `Paused: ${timer.task}` : timer.task}</div>
       </div>
       <div className="mini-actions">
         {!idle && (
           <button className="mini-btn" onClick={() => api.miniCommand('toggle-pause')} title={timer.paused ? 'Resume' : 'Pause'}>
             {timer.paused ? <Play size={15} fill="currentColor" /> : <Pause size={15} fill="currentColor" />}
+          </button>
+        )}
+        {idle && (
+          <button className="mini-btn mini-start" onClick={() => api.miniCommand('open')} title="Open Focus Ninja to start a session">
+            <Play size={14} fill="currentColor" />
           </button>
         )}
         <button className="mini-btn" onClick={() => api.miniCommand('open')} title="Open app">

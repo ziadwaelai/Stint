@@ -1,11 +1,11 @@
 // Turns raw window samples into apps/sites, categories and charts data.
 
 export const CATS = {
-  productive: { label: 'Productive', color: '#34d399' },
-  communication: { label: 'Communication', color: '#22d3ee' },
-  neutral: { label: 'Neutral', color: '#a78bfa' },
-  distracting: { label: 'Distracting', color: '#f43f5e' },
-  away: { label: 'Away', color: '#3f3b5c' },
+  productive: { label: 'Productive', color: '#18a065' },
+  communication: { label: 'Communication', color: '#2756f0' },
+  neutral: { label: 'Neutral', color: '#b3bac6' },
+  distracting: { label: 'Distracting', color: '#ee3d24' },
+  away: { label: 'Away', color: '#dde2e9' },
 };
 export const CAT_ORDER = ['productive', 'communication', 'neutral', 'distracting'];
 

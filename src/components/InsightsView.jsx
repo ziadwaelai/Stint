@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ChevronLeft, ChevronRight, Target } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { dayKey, fmtClock, fmtMinutes } from '../lib.js';
 import ActivityPanel from './ActivityPanel.jsx';
 
-const DOTS = ['#8b5cf6', '#ec4899', '#fb923c', '#22d3ee', '#34d399', '#facc15'];
+const DOTS = ['#5146e5', '#2f86f6', '#0fa776', '#ff6a3d', '#e8396a', '#f2a007'];
 
 function shift(date, days) {
   const d = new Date(date);
@@ -46,10 +46,8 @@ export default function InsightsView({ sessions, plans }) {
     <div className="insights">
       <header className="page-header insights-header">
         <div>
-          <div className="eyebrow">Insights</div>
-          <h1>
-            Where does your <span className="grad-text">time</span> go?
-          </h1>
+          <h1>Where the time went</h1>
+          <p className="sub">What you did on the computer, and how your focus sessions went.</p>
         </div>
         <div className="day-nav">
           <motion.button className="day-btn" onClick={() => setDate(shift(date, -1))} whileTap={{ scale: 0.9 }} title="Previous day">
@@ -77,22 +75,20 @@ export default function InsightsView({ sessions, plans }) {
         <section className="focus-section">
           <div className="section-head">
             <div>
-              <h2>
-                <Target size={18} /> Focus sessions
-              </h2>
+              <h2>Focus sessions</h2>
               <p className="muted small">
                 {minutes
-                  ? `${fmtMinutes(minutes)} in ${daySessions.length} ${daySessions.length === 1 ? 'session' : 'sessions'} · ${tasksDone} top-3 ${tasksDone === 1 ? 'task' : 'tasks'} done`
-                  : 'No focus sessions this day.'}
+                  ? `${fmtMinutes(minutes)} across ${daySessions.length} ${daySessions.length === 1 ? 'session' : 'sessions'}, with ${tasksDone} of your top three done.`
+                  : 'No focus sessions on this day.'}
               </p>
             </div>
           </div>
 
           <div className="insights-grid">
-            <section className="card">
-              <div className="card-head">
-                <h2>Focus this week</h2>
-                <span className="muted small">{fmtMinutes(week.reduce((a, w) => a + w.minutes, 0))} total</span>
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Focus per day</h2>
+                <span className="small">{fmtMinutes(week.reduce((a, w) => a + w.minutes, 0))} total</span>
               </div>
               <div className="bars">
                 {week.map((w, i) => (
@@ -112,10 +108,10 @@ export default function InsightsView({ sessions, plans }) {
               </div>
             </section>
 
-            <section className="card">
-              <div className="card-head">
-                <h2>Session log</h2>
-                <span className="muted small">
+            <section className="panel">
+              <div className="panel-head">
+                <h2>Sessions</h2>
+                <span className="small">
                   {daySessions.length} {daySessions.length === 1 ? 'session' : 'sessions'}
                 </span>
               </div>

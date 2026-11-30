@@ -1,40 +1,53 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Clock, Flame, CheckCircle2, Play, Sparkles } from 'lucide-react';
+import { Play } from 'lucide-react';
 import StartForm from './StartForm.jsx';
-import { dayKey, emptyPlan, fmtMinutes, greeting, streakOf } from '../lib.js';
+import { dayKey, emptyPlan, greeting, streakOf } from '../lib.js';
 
-const container = { animate: { transition: { staggerChildren: 0.07 } } };
-const item = {
-  initial: { opacity: 0, y: 16 },
-  animate: { opacity: 1, y: 0, transition: { duration: 0.45, ease: [0.22, 1, 0.36, 1] } },
-};
+const USER_NAME = 'Ziad';
+const GRASS = '#18a065';
 
-const BADGES = ['#8b5cf6', '#ec4899', '#fb923c'];
-
-function Check({ done, color }) {
+function Check({ done }) {
   return (
-    <svg width="26" height="26" viewBox="0 0 26 26">
+    <svg width="24" height="24" viewBox="0 0 24 24">
       <circle
-        cx="13"
-        cy="13"
-        r="11"
-        strokeWidth="2"
-        fill={done ? color : 'transparent'}
-        stroke={done ? color : 'rgba(255,255,255,0.28)'}
-        style={{ transition: 'fill .25s ease, stroke .25s ease' }}
+        cx="12"
+        cy="12"
+        r="10"
+        strokeWidth="1.75"
+        fill={done ? GRASS : 'transparent'}
+        stroke={done ? GRASS : '#c9d0da'}
+        style={{ transition: 'fill .2s ease, stroke .2s ease' }}
       />
       <motion.path
-        d="M8 13.5l3.4 3.4L18.2 9.6"
+        d="M7.5 12.5l3 3L16.5 9"
         fill="none"
         stroke="#fff"
-        strokeWidth="2.6"
+        strokeWidth="2.4"
         strokeLinecap="round"
         strokeLinejoin="round"
         initial={false}
         animate={{ pathLength: done ? 1 : 0, opacity: done ? 1 : 0 }}
-        transition={{ duration: 0.3, delay: done ? 0.08 : 0 }}
+        transition={{ duration: 0.25, delay: done ? 0.06 : 0 }}
       />
     </svg>
+  );
+}
+
+function Minutes({ value }) {
+  if (value < 60) {
+    return (
+      <>
+        {value}
+        <small>m</small>
+      </>
+    );
+  }
+  return (
+    <>
+      {Math.floor(value / 60)}
+      <small>h</small> {value % 60}
+      <small>m</small>
+    </>
   );
 }
 
@@ -45,101 +58,104 @@ export default function TodayView({ sessions, plans, setPlans, onStart, timer })
   const minutes = todays.reduce((a, s) => a + s.minutes, 0);
   const streak = streakOf(sessions);
   const doneCount = plan.filter((p) => p.done && p.text.trim()).length;
-  const planned = plan.filter((p) => p.text.trim()).length;
 
   const update = (id, patch) => setPlans((all) => ({ ...all, [key]: (all[key] ?? plan).map((p) => (p.id === id ? { ...p, ...patch } : p)) }));
-
-  const stats = [
-    { label: 'Focused today', value: fmtMinutes(minutes), icon: Clock, grad: 'linear-gradient(135deg,#8b5cf6,#6366f1)' },
-    { label: 'Sessions', value: todays.length, icon: Sparkles, grad: 'linear-gradient(135deg,#ec4899,#f43f5e)' },
-    { label: 'Day streak', value: `${streak} ${streak === 1 ? 'day' : 'days'}`, icon: Flame, grad: 'linear-gradient(135deg,#fb923c,#facc15)' },
-    { label: 'Tasks done', value: `${doneCount}/${planned || 3}`, icon: CheckCircle2, grad: 'linear-gradient(135deg,#22d3ee,#34d399)' },
-  ];
 
   const dateLabel = new Date().toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' });
 
   return (
-    <motion.div className="today" variants={container} initial="initial" animate="animate">
-      <motion.header className="page-header" variants={item}>
-        <div className="eyebrow">{dateLabel}</div>
+    <div className="today">
+      <header className="page-header">
         <h1>
-          {greeting()}, <span className="grad-text">ninja</span> 👋
+          {greeting()}, {USER_NAME}
         </h1>
-        <p className="sub">Plan your top 3, then focus on one at a time.</p>
-      </motion.header>
+        <p className="sub">{dateLabel}. Pick three things that matter today, then work on one at a time.</p>
+      </header>
 
-      <motion.div className="stats" variants={item}>
-        {stats.map((s) => (
-          <motion.div key={s.label} className="stat card" whileHover={{ y: -4 }} transition={{ type: 'spring', stiffness: 400, damping: 22 }}>
-            <div className="stat-icon" style={{ background: s.grad }}>
-              <s.icon size={18} strokeWidth={2.4} />
-            </div>
-            <div className="stat-value">{s.value}</div>
-            <div className="stat-label">{s.label}</div>
-          </motion.div>
-        ))}
-      </motion.div>
+      <div className="readout">
+        <div className="readout-item">
+          <div className="readout-value">
+            <Minutes value={minutes} />
+          </div>
+          <div className="readout-label">focused today</div>
+        </div>
+        <div className="readout-item">
+          <div className="readout-value">{todays.length}</div>
+          <div className="readout-label">{todays.length === 1 ? 'session' : 'sessions'}</div>
+        </div>
+        <div className="readout-item">
+          <div className="readout-value">
+            {streak}
+            <small>{streak === 1 ? 'day' : 'days'}</small>
+          </div>
+          <div className="readout-label">in a row</div>
+        </div>
+        <div className="readout-item">
+          <div className="readout-value">
+            {doneCount}
+            <small>of 3</small>
+          </div>
+          <div className="readout-label">top tasks done</div>
+        </div>
+      </div>
 
       <div className="today-grid">
-        <motion.section className="card plan-card" variants={item}>
-          <div className="card-head">
-            <h2>Today's top 3</h2>
-            <span className="muted small">If you only do these, it's a good day.</span>
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Top three for today</h2>
+            <span className="small">In order of importance</span>
           </div>
           <div className="plan-list">
             {plan.map((p, i) => (
-              <motion.div key={p.id} className={`plan-row ${p.done ? 'done' : ''}`} layout style={{ '--c': BADGES[i] }}>
-                <button className="check-btn" onClick={() => p.text.trim() && update(p.id, { done: !p.done })} title="Mark done">
-                  <Check done={p.done} color={BADGES[i]} />
-                </button>
+              <div key={p.id} className={`plan-row ${p.done ? 'done' : ''}`}>
+                <span className="plan-num">{i + 1}</span>
                 <input
                   className="plan-input"
                   value={p.text}
-                  placeholder={['Most important task', 'Second task', 'Third task'][i]}
+                  placeholder={['The one that matters most', 'Next most important', 'If there is time'][i]}
                   onChange={(e) => update(p.id, { text: e.target.value })}
+                  aria-label={`Task ${i + 1}`}
                 />
                 <AnimatePresence>
                   {p.text.trim() && !p.done && timer.mode === 'idle' && (
                     <motion.button
                       className="play-btn"
                       onClick={() => onStart(p.text.trim(), 25)}
-                      initial={{ opacity: 0, scale: 0.6 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      exit={{ opacity: 0, scale: 0.6 }}
-                      whileHover={{ scale: 1.12 }}
-                      whileTap={{ scale: 0.9 }}
-                      title="Focus on this for 25 min"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      title="Focus on this for 25 minutes"
                     >
-                      <Play size={14} fill="currentColor" />
+                      <Play size={11} fill="currentColor" /> Start
                     </motion.button>
                   )}
                 </AnimatePresence>
-              </motion.div>
+                <button
+                  className="check-btn"
+                  onClick={() => p.text.trim() && update(p.id, { done: !p.done })}
+                  title={p.done ? 'Mark as not done' : 'Mark as done'}
+                  aria-label={p.done ? 'Mark as not done' : 'Mark as done'}
+                >
+                  <Check done={p.done} />
+                </button>
+              </div>
             ))}
           </div>
-          <div className="progress-track">
-            <motion.div
-              className="progress-fill"
-              animate={{ width: `${planned ? (doneCount / planned) * 100 : 0}%` }}
-              transition={{ type: 'spring', stiffness: 120, damping: 20 }}
-            />
-          </div>
-        </motion.section>
+        </section>
 
-        <motion.section className="card" variants={item}>
-          <div className="card-head">
-            <h2>Quick start</h2>
-            <span className="muted small">One task. One timer. No tabs.</span>
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Start a session</h2>
           </div>
           {timer.mode === 'idle' ? (
             <StartForm onStart={onStart} compact />
           ) : (
             <div className="busy-note">
-              <span className="live-dot" /> A session is running — open <b>Focus</b> to see it.
+              <span className="live-dot" /> A session is running. Open Focus to see the timer.
             </div>
           )}
-        </motion.section>
+        </section>
       </div>
-    </motion.div>
+    </div>
   );
 }
