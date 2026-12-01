@@ -1,18 +1,39 @@
-import { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useRef, useState } from 'react';
 import { Pause, Play, Maximize2, X } from 'lucide-react';
 import Ring from './Ring.jsx';
 import RollingTime from './RollingTime.jsx';
-import { api, fmt, remainingOf, useNow } from '../lib.js';
+import { api, fmt, isDesktop, remainingOf, useNow } from '../lib.js';
 
+// The floating timer: a small progress ring that opens into the full pill on hover.
+// In the desktop app the main process decides when it opens and closes (it also resizes the window);
+// in a plain browser preview, the mouse events below do the same.
 export default function Mini() {
   const [timer, setTimer] = useState(null);
+  const [expanded, setExpanded] = useState(false);
+  const leaveTimer = useRef(null);
 
   useEffect(() => {
     document.body.classList.add('mini-body');
     api.getState().then((s) => s && setTimer(s));
-    return api.onState(setTimer);
+    const offState = api.onState(setTimer);
+    const offExpand = api.onMiniExpand(setExpanded);
+    return () => {
+      offState();
+      offExpand();
+    };
   }, []);
+
+  const hover = isDesktop
+    ? {}
+    : {
+        onMouseEnter: () => {
+          clearTimeout(leaveTimer.current);
+          setExpanded(true);
+        },
+        onMouseLeave: () => {
+          leaveTimer.current = setTimeout(() => setExpanded(false), 3000);
+        },
+      };
 
   const idle = !timer || timer.mode === 'idle';
   const now = useNow(!idle && !timer.paused, 250);
@@ -20,12 +41,7 @@ export default function Mini() {
   const progress = idle || !timer.durationMs ? 0 : 1 - remaining / timer.durationMs;
 
   return (
-    <motion.div
-      className={`mini ${idle ? 'idle' : timer.mode}`}
-      initial={{ opacity: 0, y: -12, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-    >
+    <div className={`mini ${idle ? 'idle' : timer.mode} ${expanded ? 'expanded' : 'collapsed'}`} {...hover}>
       <div className="mini-ring">
         <Ring progress={progress} size={58} stroke={6} mode={idle ? 'focus' : timer.mode} />
       </div>
@@ -44,13 +60,13 @@ export default function Mini() {
             <Play size={14} fill="currentColor" />
           </button>
         )}
-        <button className="mini-btn" onClick={() => api.miniCommand('open')} title="Open app">
+        <button className="mini-btn" onClick={() => api.miniCommand('open')} title="Open Stint">
           <Maximize2 size={14} />
         </button>
-        <button className="mini-btn" onClick={() => api.toggleMini(false)} title="Hide mini timer">
+        <button className="mini-btn" onClick={() => api.toggleMini(false)} title="Hide floating timer">
           <X size={15} />
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }

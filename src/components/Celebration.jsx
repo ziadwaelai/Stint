@@ -38,10 +38,17 @@ function Burst() {
   );
 }
 
-export default function Celebration({ data, onBreak, onAgain, onClose }) {
+// The end-of-session message. Shown inside the app, or on its own in the always-on-top popup (`standalone`).
+export default function Celebration({ data, onBreak, onAgain, onClose, standalone = false }) {
   const isFocus = data.type === 'focus';
   return (
-    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.div
+      className={standalone ? 'overlay standalone' : 'overlay'}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={standalone ? undefined : onClose}
+    >
       <motion.div
         className={`celebrate-card ${isFocus ? 'focus' : 'break'}`}
         initial={{ scale: 0.7, opacity: 0, y: 30 }}
@@ -77,15 +84,19 @@ export default function Celebration({ data, onBreak, onAgain, onClose }) {
         ) : (
           <>
             <h2>Break is over</h2>
-            <p>Stretch, drink some water, and jump back in while your mind is fresh.</p>
+            <p>
+              Ready for the next round{data.task && data.task !== 'Break' ? <> on <b>{data.task}</b></> : null}?
+            </p>
             <div className="celebrate-actions">
-              <motion.button className="btn-primary" onClick={onClose} whileHover={{ scale: 1.03 }} whileTap={{ scale: 0.96 }}>
-                <Target size={18} /> Back to focus
+              <motion.button className="btn-primary" onClick={onAgain} whileTap={{ scale: 0.96 }}>
+                <Target size={18} /> Start 25 minutes
               </motion.button>
             </div>
           </>
         )}
-        <button className="link-btn" onClick={onClose}>Close</button>
+        <button className="link-btn" onClick={onClose}>
+          {standalone ? 'Not now' : 'Close'}
+        </button>
       </motion.div>
     </motion.div>
   );

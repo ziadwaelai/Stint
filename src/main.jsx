@@ -10,6 +10,11 @@ import './styles.css';
 // Each window loads only the code it needs: the floating timer skips the main app and vice versa.
 const App = lazy(() => import('./App.jsx'));
 const Mini = lazy(() => import('./components/Mini.jsx'));
+const Alert = lazy(() => import('./components/Alert.jsx'));
 
-const isMini = window.location.hash === '#mini';
-createRoot(document.getElementById('root')).render(<Suspense fallback={null}>{isMini ? <Mini /> : <App />}</Suspense>);
+const Screen = { '#mini': Mini, '#alert': Alert }[window.location.hash] ?? App;
+createRoot(document.getElementById('root')).render(
+  <Suspense fallback={null}>
+    <Screen />
+  </Suspense>,
+);

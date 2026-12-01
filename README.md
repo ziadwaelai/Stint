@@ -10,7 +10,9 @@ A small Windows app for people who work from home and lose track of their day. I
 
 **Focus timer.** Write down one task, pick 15, 25, 50 or 90 minutes, and start. The dial works like a stopwatch: its ticks turn red as time passes. When the session ends you get a Windows notification and a nudge to take a five-minute break.
 
-**Floating timer.** A small pill that stays on top of every window, so the countdown and your task are always in view while you work in other apps.
+**You can't miss the end.** When a session or break ends while you're in another app, a popup appears in the middle of the screen, above everything, with a soft chime and a flashing taskbar icon. Pick **Take a 5 min break**, **Another round** or **Not now** right there, without opening Stint. If Stint is already in front, the message shows inside the app instead.
+
+**Floating timer.** A small see-through ring that stays on top of every window and fills up as the session runs, without covering your work. Point at it and it opens into a pill with the countdown, your task and pause, open and close buttons; move away and it shrinks back after three seconds. It appears by itself when you switch away from Stint during a session and tucks itself away when you come back. Close it with its ✕ to keep it hidden for the rest of that session, or turn the automatic behavior off in the tray menu.
 
 **Top three for today.** Write the three things that matter most today, in order. Start a session on any of them with one click, and tick them off when they're done.
 

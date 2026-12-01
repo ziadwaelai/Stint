@@ -25,7 +25,7 @@ export default function Ring({ progress, size = 58, stroke = 6, mode = 'focus' }
   });
   return (
     <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="ring" aria-hidden>
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth={stroke} />
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth={stroke} />
       {p === 0 && ticks}
       <circle
         cx={size / 2}

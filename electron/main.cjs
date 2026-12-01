@@ -21,11 +21,12 @@ let trayHintShown = false;
 
 // Keep data in one fixed folder (%APPDATA%\stint) for both dev runs and the installed app.
 // The app used to be called "Stint": move its old data folder over once, so nothing is lost.
-const DATA_DIR = path.join(app.getPath('appData'), 'stint');
+// STINT_DATA_DIR runs a separate copy with its own data (used for testing next to an installed copy).
+const DATA_DIR = process.env.STINT_DATA_DIR || path.join(app.getPath('appData'), 'stint');
 const OLD_DATA_DIR = path.join(app.getPath('appData'), 'focus-ninja');
 const MIGRATED_MARK = path.join(DATA_DIR, '.migrated-from-focus-ninja');
 try {
-  if (fs.existsSync(OLD_DATA_DIR) && !fs.existsSync(MIGRATED_MARK)) {
+  if (!process.env.STINT_DATA_DIR && fs.existsSync(OLD_DATA_DIR) && !fs.existsSync(MIGRATED_MARK)) {
     // Copy only the user's own data (activity history, tasks and sessions, settings), not browser caches or lock files.
     fs.mkdirSync(DATA_DIR, { recursive: true });
     for (const item of ['activity', 'Local Storage', 'settings.json']) {
@@ -49,7 +50,7 @@ const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 else app.on('second-instance', () => showMain());
 
-const DEFAULT_SETTINGS = { tracking: true, openAtLogin: true };
+const DEFAULT_SETTINGS = { tracking: true, openAtLogin: true, autoFloat: true };
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 function readSettings() {
   try {
@@ -95,6 +96,12 @@ function updateTrayMenu() {
     Menu.buildFromTemplate([
       { label: 'Open Stint', click: showMain },
       { label: s.tracking ? 'Pause activity tracking' : 'Resume activity tracking', click: () => setTracking(!s.tracking) },
+      {
+        label: 'Show floating timer when I leave the app',
+        type: 'checkbox',
+        checked: s.autoFloat,
+        click: (item) => writeSettings({ autoFloat: item.checked }),
+      },
       {
         label: 'Start with Windows',
         type: 'checkbox',
@@ -176,23 +183,98 @@ function createMain(show = true) {
     mainWin = null;
     if (miniWin) miniWin.close();
   });
+
+  // Leaving the app during a session brings up the floating timer; coming back puts it away again.
+  mainWin.on('blur', maybeAutoFloat);
+  mainWin.on('minimize', maybeAutoFloat);
+  mainWin.on('hide', maybeAutoFloat);
+  mainWin.on('focus', () => {
+    mainWin.flashFrame(false);
+    if (miniWin && miniAuto) closeMini();
+  });
 }
 
-function openMini() {
+const sessionRunning = () => Boolean(lastState && lastState.mode !== 'idle' && !lastState.paused);
+
+// The floating timer opens by itself when you leave the app during a session, and closes itself when you come back.
+// If you close it with its X during a session, it stays closed until the next session.
+let miniAuto = false;
+let miniDismissed = false;
+let pinTimer = null;
+
+function maybeAutoFloat() {
+  if (!sessionRunning() || miniWin || miniDismissed || !readSettings().autoFloat) return;
+  openMini(true);
+}
+
+// The floating timer rests as a small circle and grows into the full pill while the mouse is over it.
+// The window itself is resized too (anchored at its right edge), so the resting circle doesn't block clicks
+// on the app underneath. It shrinks back 3 seconds after the mouse leaves.
+const MINI_SMALL = { width: 96, height: 96 };
+const MINI_FULL = { width: 340, height: 96 };
+const MINI_SHRINK_DELAY = 3000;
+const MINI_ANIM_MS = 380;
+let miniExpanded = false;
+let shrinkTimer = null;
+let hoverTimer = null;
+
+function setMiniSize(size) {
+  if (!miniWin) return;
+  const b = miniWin.getBounds();
+  const right = b.x + b.width;
+  miniWin.setBounds({ x: right - size.width, y: b.y, width: size.width, height: size.height });
+}
+
+function expandMini() {
+  clearTimeout(shrinkTimer);
+  shrinkTimer = null;
+  if (!miniWin || miniExpanded) return;
+  miniExpanded = true;
+  setMiniSize(MINI_FULL); // make room first, then the pill animates open inside it
+  miniWin.webContents.send('mini-expand', true);
+}
+
+function shrinkMini() {
+  if (!miniWin || !miniExpanded) return;
+  miniExpanded = false;
+  miniWin.webContents.send('mini-expand', false);
+  // Shrink the window once the pill has finished closing.
+  setTimeout(() => !miniExpanded && setMiniSize(MINI_SMALL), MINI_ANIM_MS);
+}
+
+// Hover is detected from the cursor position: the pill is a drag handle, and drag areas don't report hover to the page.
+function watchMiniHover() {
+  clearInterval(hoverTimer);
+  hoverTimer = setInterval(() => {
+    if (!miniWin) return clearInterval(hoverTimer);
+    const p = screen.getCursorScreenPoint();
+    const b = miniWin.getBounds();
+    // The visible pill is inset 6px inside the window.
+    const inside = p.x >= b.x + 6 && p.x <= b.x + b.width - 6 && p.y >= b.y + 6 && p.y <= b.y + b.height - 6;
+    if (inside) expandMini();
+    else if (miniExpanded && !shrinkTimer) shrinkTimer = setTimeout(() => {
+      shrinkTimer = null;
+      shrinkMini();
+    }, MINI_SHRINK_DELAY);
+  }, 100);
+}
+
+function openMini(auto = false) {
   if (miniWin) {
     miniWin.showInactive();
     return;
   }
+  miniAuto = auto;
+  miniExpanded = false;
   const { workArea } = screen.getPrimaryDisplay();
-  const width = 340;
-  const height = 96;
+  const { width, height } = MINI_SMALL;
   miniWin = new BrowserWindow({
     width,
     height,
     x: workArea.x + workArea.width - width - 24,
     y: workArea.y + 24,
     frame: false,
-    transparent: true,
+    transparent: true, // lets the pill shape have fully round ends
     resizable: false,
     maximizable: false,
     minimizable: false,
@@ -200,12 +282,34 @@ function openMini() {
     skipTaskbar: true,
     hasShadow: false,
     focusable: true,
+    show: false, // shown with showInactive below, so it doesn't take focus from the app you're using
     webPreferences: { preload: PRELOAD, spellcheck: false },
   });
-  miniWin.setAlwaysOnTop(true, 'floating');
+  // 'screen-saver' is the highest always-on-top level, above normal and most full-screen windows.
+  // Windows sometimes drops a window's top-most flag when other apps take focus, so it is re-applied every few seconds.
+  const pin = () => {
+    if (!miniWin) return;
+    miniWin.setAlwaysOnTop(true, 'screen-saver');
+    miniWin.moveTop();
+  };
+  pin();
+  miniWin.on('blur', pin);
+  pinTimer = setInterval(pin, 3000);
   load(miniWin, 'mini');
+  miniWin.webContents.once('did-finish-load', () => {
+    if (!miniWin) return;
+    miniWin.showInactive();
+    pin();
+    watchMiniHover();
+  });
+  if (mainWin) mainWin.webContents.send('mini-opened');
   miniWin.on('closed', () => {
     miniWin = null;
+    miniExpanded = false;
+    clearInterval(pinTimer);
+    clearInterval(hoverTimer);
+    clearTimeout(shrinkTimer);
+    shrinkTimer = null;
     if (mainWin) mainWin.webContents.send('mini-closed');
   });
 }
@@ -215,13 +319,82 @@ function closeMini() {
 }
 
 ipcMain.on('timer-state', (_e, state) => {
+  const newSession = state && state.mode !== 'idle' && (!lastState || lastState.startedAt !== state.startedAt);
   lastState = state;
+  if (newSession) miniDismissed = false;
   if (miniWin) miniWin.webContents.send('timer-state', state);
+  // An automatically opened floating timer goes away when the session ends.
+  if (state && state.mode === 'idle' && miniWin && miniAuto) closeMini();
+  // Starting a session from the end-of-session popup while the app is in the background.
+  if (newSession && mainWin && !mainWin.isFocused()) maybeAutoFloat();
 });
 
 ipcMain.handle('get-state', () => lastState);
 
-ipcMain.on('toggle-mini', (_e, show) => (show ? openMini() : closeMini()));
+ipcMain.on('toggle-mini', (e, show) => {
+  if (show) return openMini(false);
+  // Closed with its own X during a session: respect that until the next session.
+  if (miniWin && e.sender === miniWin.webContents && sessionRunning()) miniDismissed = true;
+  closeMini();
+});
+
+// ---------- End-of-session popup ----------
+let alertWin = null;
+let alertData = null;
+
+function openAlert(data) {
+  alertData = data;
+  if (alertWin) alertWin.close();
+  const width = 460;
+  const height = 460;
+  const { workArea } = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
+  alertWin = new BrowserWindow({
+    width,
+    height,
+    x: Math.round(workArea.x + (workArea.width - width) / 2),
+    y: Math.round(workArea.y + (workArea.height - height) / 2),
+    frame: false,
+    transparent: true,
+    resizable: false,
+    maximizable: false,
+    minimizable: false,
+    alwaysOnTop: true,
+    skipTaskbar: false,
+    hasShadow: false,
+    show: false,
+    title: 'Stint',
+    icon: appIcon(),
+    webPreferences: { preload: PRELOAD, spellcheck: false },
+  });
+  alertWin.setAlwaysOnTop(true, 'screen-saver');
+  load(alertWin, 'alert');
+  alertWin.once('ready-to-show', () => {
+    alertWin.show();
+    alertWin.focus();
+  });
+  alertWin.on('closed', () => {
+    alertWin = null;
+  });
+}
+
+// Called by the app when a session or break ends. Returns true when the popup was shown,
+// false when the app window is already in front (it then shows its own message).
+ipcMain.handle('session-ended', (_e, data) => {
+  const inFront = mainWin && mainWin.isVisible() && !mainWin.isMinimized() && mainWin.isFocused();
+  if (inFront) return false;
+  openAlert(data);
+  if (mainWin) mainWin.flashFrame(true);
+  return true;
+});
+
+ipcMain.handle('get-alert', () => alertData);
+
+ipcMain.on('alert-command', (_e, cmd) => {
+  if (alertWin) alertWin.close();
+  if (mainWin) mainWin.flashFrame(false);
+  if (cmd === 'open') showMain();
+  if (mainWin) mainWin.webContents.send('alert-command', cmd);
+});
 
 ipcMain.on('mini-command', (_e, cmd) => {
   if (cmd === 'open') showMain();

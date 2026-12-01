@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api, IDLE, isDesktop, remainingOf, fmt, uid, usePersistent } from './lib.js';
+import { api, IDLE, isDesktop, playChime, remainingOf, fmt, uid, usePersistent } from './lib.js';
 import Sidebar from './components/Sidebar.jsx';
 import TodayView from './components/TodayView.jsx';
 import FocusView from './components/FocusView.jsx';
@@ -25,6 +25,7 @@ export default function App() {
   const [plans, setPlans] = usePersistent('fn.plans', {});
   const [miniOpen, setMiniOpen] = useState(false);
   const [celebrate, setCelebrate] = useState(null);
+  const lastTask = useRef(timer.mode === 'focus' ? timer.task : '');
 
   const running = timer.mode !== 'idle' && !timer.paused;
 
@@ -73,17 +74,24 @@ export default function App() {
   // One alarm at the end of the session instead of checking the clock all the time.
   useEffect(() => {
     if (!running) return undefined;
-    const finish = () => {
+    const finish = async () => {
       const t = timer;
       setTimer(IDLE);
+      let data;
       if (t.mode === 'focus') {
         record(t, t.durationMs, true);
-        api.notify('Focus session complete', `Nice work on "${t.task || 'your task'}". Take a short break.`);
-        setCelebrate({ type: 'focus', task: t.task, minutes: Math.round(t.durationMs / 60000) });
-        setView('focus');
+        lastTask.current = t.task || 'Focus time';
+        data = { type: 'focus', task: t.task, minutes: Math.round(t.durationMs / 60000) };
       } else {
-        api.notify('Break is over', 'Ready for the next focus session?');
-        setCelebrate({ type: 'break' });
+        data = { type: 'break', task: lastTask.current };
+      }
+      setView('focus');
+      // In another app: the desktop shows an always-on-top popup with a chime.
+      // App already in front: show the message here instead.
+      const shownAsPopup = await api.sessionEnded(data);
+      if (!shownAsPopup) {
+        setCelebrate(data);
+        playChime();
       }
     };
     const id = setTimeout(finish, Math.max(0, timer.endAt - Date.now()));
@@ -118,7 +126,7 @@ export default function App() {
   }, [timer]);
 
   const handlers = useRef({});
-  handlers.current = { togglePause, stop };
+  handlers.current = { togglePause, stop, start };
   useEffect(
     () =>
       api.onMiniCommand((cmd) => {
@@ -129,6 +137,17 @@ export default function App() {
     [],
   );
   useEffect(() => api.onMiniClosed(() => setMiniOpen(false)), []);
+  useEffect(() => api.onMiniOpened(() => setMiniOpen(true)), []);
+
+  // Buttons pressed in the on-screen popup.
+  useEffect(
+    () =>
+      api.onAlertCommand((cmd) => {
+        if (cmd === 'break') handlers.current.start('Break', 5, 'break');
+        if (cmd === 'again') handlers.current.start(lastTask.current || 'Focus time', 25);
+      }),
+    [],
+  );
 
   const toggleMini = () => {
     api.toggleMini(!miniOpen);

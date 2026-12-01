@@ -17,6 +17,12 @@ export const api = window.focusApi ?? {
       new Notification(title, { body });
     }
   },
+  onMiniOpened: unsub,
+  onMiniExpand: unsub,
+  sessionEnded: async () => false, // no popup window outside Electron: the app shows its own message
+  getAlert: async () => null,
+  alertCommand: noop,
+  onAlertCommand: unsub,
   getActivity: null, // no tracker outside Electron; Insights shows demo data
   getTracking: async () => true,
   setTracking: noop,
@@ -24,6 +30,30 @@ export const api = window.focusApi ?? {
 };
 
 export const isDesktop = Boolean(window.focusApi);
+
+/** A short three-note chime, generated in code (no sound file). */
+export function playChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [659.25, 783.99, 1046.5]; // E5, G5, C6
+    notes.forEach((freq, i) => {
+      const t = ctx.currentTime + i * 0.16;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(0.22, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.95);
+    });
+    setTimeout(() => ctx.close(), 1600);
+  } catch {
+    /* audio unavailable */
+  }
+}
 
 export const IDLE = { mode: 'idle', task: '', durationMs: 0, endAt: 0, remainingMs: 0, paused: false, startedAt: 0 };
 
