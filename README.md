@@ -8,13 +8,21 @@ A small Windows app for people who work from home and lose track of their day. I
 
 ## What it does
 
-**Focus timer.** Write down one task, pick 15, 25, 50 or 90 minutes, and start. The dial works like a stopwatch: its ticks turn red as time passes. When the session ends you get a Windows notification and a nudge to take a five-minute break.
+**Focus timer.** Write down one task, pick 15, 25, 50 or 90 minutes, and start. The dial works like a stopwatch: its ticks turn red as time passes.
 
 **You can't miss the end.** When a session or break ends while you're in another app, a popup appears in the middle of the screen, above everything, with a soft chime and a flashing taskbar icon. Pick **Take a 5 min break**, **Another round** or **Not now** right there, without opening Stint. If Stint is already in front, the message shows inside the app instead.
 
+<p align="center"><img src="docs/screenshots/popup.png" width="340" alt="End-of-session popup"></p>
+
 **Floating timer.** A small see-through ring that stays on top of every window and fills up as the session runs, without covering your work. Point at it and it opens into a pill with the countdown, your task and pause, open and close buttons; move away and it shrinks back after three seconds. It appears by itself when you switch away from Stint during a session and tucks itself away when you come back. Close it with its ✕ to keep it hidden for the rest of that session, or turn the automatic behavior off in the tray menu.
 
+| Resting | When you point at it |
+|---|---|
+| ![Floating timer resting as a ring](docs/screenshots/floating-ring.png) | ![Floating timer opened into a pill](docs/screenshots/floating-pill.png) |
+
 **Top three for today.** Write the three things that matter most today, in order. Start a session on any of them with one click, and tick them off when they're done.
+
+![Today screen](docs/screenshots/today.png)
 
 **Where the time went.** While the app runs (in its window or in the tray), it notes which app or website is in front of you every two seconds. The Insights page turns that into:
 
@@ -23,15 +31,37 @@ A small Windows app for people who work from home and lose track of their day. I
 - time per app and per website (YouTube, Jira and GitHub are listed separately, not just as "Chrome")
 - a focus score: the share of your active time that was productive
 
-Apps and sites are sorted into productive, communication, neutral and distracting. If one is sorted wrong, click its category to change it, and the app remembers your choice. When you don't touch the mouse or keyboard for two minutes, that time counts as away, not as work.
+Apps and sites are sorted into productive, communication, neutral and distracting. Built-in rules know the usual tools of a software engineer: every GitHub page counts as GitHub, and AI assistants, cloud consoles and monitoring tools count as productive, while games, social media and shopping count as distracting. If one is sorted wrong, click its category to change it, and the app remembers your choice. When you don't touch the mouse or keyboard for two minutes, that time counts as away, not as work.
 
-| Today | Insights |
-|---|---|
-| ![Today screen](docs/screenshots/today.png) | ![Insights screen](docs/screenshots/insights.png) |
+![Insights: computer activity](docs/screenshots/insights.png)
+
+**Weekly reports.** The first time you open Stint each day, it writes a report on the last seven days, and the **Reports** page keeps one for every week so you can step back through them. Each report goes past totals to the patterns behind your week:
+
+- **Deep work**: stretches of 25 minutes or more of productive work without a break, and your longest one
+- **Context switching**: how many times an hour you jump to a different app or site and stay there
+- **Distraction triggers**: the work you were on right before each distraction started (for example "after Slack")
+- **Your schedule**: when you usually start and finish, and late nights
+- **When you focus**: a heatmap of days by hours, plus a day-by-day table
+- Every number compared with the week before, then what went well, what held you back, three things to try, and one experiment to run next week
+
+![Weekly report](docs/screenshots/report.png)
+
+![Report patterns: day by day and focus heatmap](docs/screenshots/report-patterns.png)
+
+### Optional AI help
+
+Turn on **AI help** in Settings to let Google Gemini (free tier) sort the apps and sites the rules don't know, and write the weekly report with advice based on your own numbers. Without it, you still get a basic report from the numbers.
+
+- Get a free key at [aistudio.google.com/apikey](https://aistudio.google.com/apikey). If you already use the Lisan app, **Use my key from Lisan** copies its key.
+- The key is stored encrypted with your Windows account.
+- Only names of apps and websites (like "Slack") and minute totals are sent. Never window titles, page content or file names. On the free tier, Google may use what you send to improve its products.
+- Set **Your job** so the AI knows what counts as productive for you.
+
+![Settings](docs/screenshots/settings.png)
 
 ## Privacy
 
-Everything stays on your computer. Stint has no account and no server, and sends nothing anywhere.
+Everything stays on your computer. Stint has no account and no server. It sends nothing anywhere, unless you turn on the optional AI help described above.
 
 - Activity is saved as one JSON file per day in `%APPDATA%\stint\activity`. Window titles can contain private text (email subjects, document names), so treat that folder like your browser history.
 - To pause recording, use **Tracking on** on the Insights page or the tray menu.
@@ -67,19 +97,24 @@ npm run dev
 
 Run `npx vite` on its own to open the interface in a normal browser with demo data; the Insights page shows a sample day there. Add `?view=focus&demo=1` to the address to see a session in progress.
 
+To refresh the screenshots in `docs/screenshots`, run `npm run build`, start `npx vite preview --port 4173`, then run `node scripts/screenshots.cjs`.
+
 ## How it works
 
 ```
 electron/
-  main.cjs         windows, tray, notifications, start with Windows
+  main.cjs         windows, tray, end-of-session popup, floating timer, start with Windows
   tracker.cjs      runs stint-tracker.exe and saves activity per day
   tracker.cs       native helper: foreground window, process name, idle time
+  ai.cjs           optional Gemini calls: sorting unknown apps, writing the weekly report
   preload.cjs      the small API the interface is allowed to call
   icon.cjs         draws the app and tray icon (no image files needed)
 src/
   App.jsx          timer state, sessions, navigation
   activity.js      turns window titles into apps, sites and categories
-  components/      Today, Focus (stopwatch dial), Insights, floating timer
+  report.js        weekly patterns (deep work, switching, triggers, schedule) and the basic (no-AI) report
+  ai.js            asks the main process to sort unknown apps with AI
+  components/      Today, Focus (stopwatch dial), Insights, Reports, Settings, floating timer, popup
 scripts/
   build-tracker.cjs  compiles tracker.cs with the built-in csc.exe
   screenshots.cjs    regenerates the images in docs/screenshots
