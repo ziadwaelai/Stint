@@ -1,7 +1,8 @@
-const { app, BrowserWindow, ipcMain, screen, Notification, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, screen, Notification, Tray, Menu, nativeImage, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Tracker } = require('./tracker.cjs');
+const { AI } = require('./ai.cjs');
 const { makeIconPng } = require('./icon.cjs');
 
 const DEV_URL = process.env.VITE_DEV_SERVER_URL;
@@ -159,6 +160,11 @@ function createMain(show = true) {
   });
   if (show) mainWin.once('ready-to-show', () => mainWin.show());
   load(mainWin);
+  // Links (like "get a free key") open in your normal browser, not inside the app.
+  mainWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
 
   // Closing the window keeps the app in the tray so activity tracking continues.
   // With no session running, the window is destroyed to free its memory; it reopens from the tray.
@@ -409,12 +415,45 @@ ipcMain.on('notify', (_e, { title, body }) => {
 });
 
 ipcMain.handle('get-activity', (_e, day) => tracker.getDay(day));
+
+// ---------- AI (optional, off until you turn it on and add a key) ----------
+let ai = null;
+// Errors go back as { error } so the page can show the message instead of failing.
+const safely = (fn) => async (_e, ...args) => {
+  try {
+    return await fn(...args);
+  } catch (err) {
+    return { error: err.message };
+  }
+};
+ipcMain.handle('ai-status', () => ai.status());
+ipcMain.handle(
+  'ai-set',
+  safely((patch = {}) => {
+    if ('key' in patch) ai.setKey(patch.key);
+    if ('enabled' in patch) writeSettings({ aiEnabled: Boolean(patch.enabled) });
+    if ('role' in patch) writeSettings({ role: String(patch.role || '').trim().slice(0, 60) || 'Software engineer' });
+    return ai.status();
+  }),
+);
+ipcMain.handle(
+  'ai-import-lisan',
+  safely(() => {
+    ai.importFromLisan();
+    return ai.status();
+  }),
+);
+ipcMain.handle('ai-categories', () => ai.getCategories());
+ipcMain.handle('ai-classify', safely((items) => ai.classify(items)));
+ipcMain.handle('ai-clear', () => ai.clearCategories());
+ipcMain.handle('ai-report', safely((stats) => ai.report(stats)));
 ipcMain.handle('get-tracking', () => readSettings().tracking);
 ipcMain.on('set-tracking', (_e, on) => setTracking(!!on));
 
 app.whenReady().then(() => {
   if (!gotLock) return;
   tracker = new Tracker(path.join(app.getPath('userData'), 'activity'), TRACKER_EXE);
+  ai = new AI(app.getPath('userData'), readSettings, writeSettings);
   if (readSettings().tracking) tracker.start();
   applyLoginItem();
   createTray();

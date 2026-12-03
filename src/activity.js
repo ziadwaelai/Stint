@@ -13,21 +13,75 @@ const BROWSER_EXE = /^(chrome|msedge|firefox|brave|opera|vivaldi|arc|iexplore)$/
 const BROWSER_SUFFIX = /\s+[-—–]\s+(Google Chrome|Microsoft\s*Edge|Mozilla Firefox|Brave|Opera|Vivaldi|Arc)$/i;
 const PROFILE_PART = /^(personal|work|default|profile \d+|guest|incognito|inprivate)$/i;
 
+// Well-known sites, recognised anywhere in the page title, so all their pages group under one name
+// (for example every repository page counts as "GitHub", not as its own site).
+const SITE_ALIASES = [
+  [/\bgithub\b/, 'GitHub'],
+  [/\bgitlab\b/, 'GitLab'],
+  [/\bbitbucket\b/, 'Bitbucket'],
+  [/\bstack ?overflow\b/, 'Stack Overflow'],
+  [/\bjira\b/, 'Jira'],
+  [/\bconfluence\b/, 'Confluence'],
+  [/google calendar|calendar\.google|^(mon|tues|wednes|thurs|fri|satur|sun)day, /, 'Google Calendar'],
+  [/google meet|meet\.google|^meet\b|^[a-z]{3}-[a-z]{4}-[a-z]{3}$/, 'Google Meet'],
+  [/\bgmail\b/, 'Gmail'],
+  [/\byoutube\b/, 'YouTube'],
+  [/\binstagram\b/, 'Instagram'],
+  [/\bfacebook\b/, 'Facebook'],
+  [/\blinkedin\b/, 'LinkedIn'],
+  [/\breddit\b|the heart of the internet/, 'Reddit'],
+  [/\bchatgpt\b/, 'ChatGPT'],
+  [/\bgemini\b/, 'Gemini'],
+  [/\bclaude\b/, 'Claude'],
+  [/^(localhost|127\.0\.0\.1)\b/, 'localhost'],
+  [/google drive|drive\.google/, 'Google Drive'],
+  [/google docs|docs\.google/, 'Google Docs'],
+  [/google search$|^google$/, 'Google Search'],
+];
+
+// Built-in rules, tuned for a software engineer. Words match whole words only ("noon" won't match "afternoon").
 const RULES = {
   distracting: [
-    'youtube', 'facebook', 'instagram', 'tiktok', 'twitter', ' / x', 'x.com', 'reddit', 'netflix', 'shahid', 'twitch',
-    'snapchat', '9gag', 'pinterest', 'whatsapp', 'telegram', 'discord', 'steam', 'epic games', 'linkedin feed',
-    'aliexpress', 'spotify', 'anghami', 'disney', 'prime video', 'kooora', 'yallakora',
+    'youtube', 'facebook', 'instagram', 'tiktok', 'twitter', 'x.com', 'reddit', 'netflix', 'shahid', 'twitch', 'snapchat',
+    '9gag', 'pinterest', 'whatsapp', 'telegram', 'discord', 'steam', 'epic games', 'linkedin', 'aliexpress', 'amazon', 'noon',
+    'shein', 'temu', 'jumia', 'spotify', 'anghami', 'disney', 'prime video', 'kooora', 'yallakora', 'game', 'games', 'poki',
+    'miniclip', 'friv', 'crazygames', 'العاب', 'ألعاب', 'لعبة', 'مباراة', 'فيلم', 'مسلسل',
   ],
-  communication: ['slack', 'teams', 'outlook', 'gmail', 'mail', 'zoom', 'meet', 'webex', 'calendar', 'skype'],
+  communication: ['slack', 'teams', 'microsoft teams', 'outlook', 'gmail', 'mail', 'zoom', 'google meet', 'webex', 'calendar', 'google calendar', 'skype'],
   productive: [
-    'idea', 'intellij', 'code', 'visual studio', 'devenv', 'terminal', 'powershell', 'cmd', 'pwsh', 'bash', 'datagrip',
-    'dbeaver', 'postman', 'insomnia', 'github', 'gitlab', 'bitbucket', 'jira', 'atlassian', 'confluence', 'stack overflow',
-    'stackoverflow', 'docs', 'notion', 'figma', 'claude', 'chatgpt', 'aws', 'grafana', 'kibana', 'datadog', 'sentry',
-    'k9s', 'lens', 'docker', 'excel', 'word', 'powerpoint', 'sheets', 'localhost', 'swagger', 'jenkins', 'argo',
-    'stint', 'notepad', 'obsidian',
+    // editors, terminals, databases, API tools
+    'idea', 'intellij', 'intellij idea', 'pycharm', 'webstorm', 'rider', 'goland', 'android studio', 'xcode', 'code',
+    'visual studio', 'visual studio code', 'cursor', 'windsurf', 'sublime', 'vim', 'neovim', 'devenv', 'terminal',
+    'windows terminal', 'powershell', 'cmd', 'pwsh', 'bash', 'datagrip', 'dbeaver', 'pgadmin', 'postman', 'insomnia', 'bruno',
+    // code hosting, tickets, docs
+    'github', 'gitlab', 'bitbucket', 'gitkraken', 'sourcetree', 'jira', 'atlassian', 'confluence', 'stack overflow', 'mdn',
+    'readthedocs', 'docs', 'documentation', 'notion', 'obsidian', 'figma', 'swagger', 'graphql', 'localhost',
+    // AI assistants
+    'claude', 'chatgpt', 'gemini', 'copilot', 'perplexity',
+    // cloud, infra, monitoring
+    'aws', 'gcp', 'azure', 'console', 'cloudwatch', 'firebase', 'vercel', 'netlify', 'kubernetes', 'k8s', 'k9s', 'lens',
+    'rancher', 'helm', 'terraform', 'docker', 'jenkins', 'argo', 'sonarqube', 'grafana', 'kibana', 'elastic', 'datadog',
+    'sentry', 'kafka', 'redis', 'novnc', 'live demo',
+    // office and learning
+    'excel', 'word', 'microsoft word', 'powerpoint', 'microsoft powerpoint', 'sheets', 'google docs', 'google drive',
+    'udemy', 'coursera', 'pluralsight', 'notepad', 'notepad++',
+  ],
+  // Known to be neither, so they aren't sent to the AI.
+  neutral: [
+    'google search', 'new tab', 'windows explorer', 'explorer', 'file explorer', 'settings', 'save password', 'downloads',
+    'browser', 'desktop', 'unknown', 'stint', 'task manager', 'snippingtool', 'snipping tool', 'searchhost', 'search',
+    'windows shell experience host', 'shellexperiencehost', 'start', 'lockapp', 'system tray', 'notification',
   ],
 };
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Latin words need word boundaries; Arabic text is matched as plain text.
+const RULE_RE = Object.fromEntries(
+  Object.entries(RULES).map(([cat, words]) => [
+    cat,
+    new RegExp(words.map((w) => (/^[\x00-\x7f]+$/.test(w) ? `(^|[^a-z0-9])${escapeRe(w)}($|[^a-z0-9])` : escapeRe(w))).join('|'), 'i'),
+  ]),
+);
 
 export function isBrowser(seg) {
   return BROWSER_EXE.test(seg.exe || '');
@@ -40,34 +94,49 @@ export function describe(seg) {
   if (/^(electron|stint|focus ninja)$/i.test(seg.exe || '') || seg.app === 'Focus Ninja') return { key: 'Stint', detail: '' };
   if (isBrowser(seg)) {
     let t = (seg.title || '').replace(/[​-‏]/g, '').replace(BROWSER_SUFFIX, '').replace(/\s+and \d+ more pages?$/i, '').trim();
-    const parts = t.split(/\s+[-—–|·]\s+/).map((s) => s.trim()).filter(Boolean);
+    const parts = t
+      .split(/\s+[-—–|·]\s+/)
+      .map((s) => s.replace(/^\(\d+\+?\)\s*/, '').trim()) // "(6335) YouTube" -> "YouTube"
+      .filter(Boolean);
     while (parts.length > 1 && PROFILE_PART.test(parts[parts.length - 1])) parts.pop();
     t = parts.join(' - ');
     let site = parts.length > 1 ? parts[parts.length - 1] : parts[0] || 'Browser';
+    const lower = `${t} | ${site}`.toLowerCase();
+    const alias = SITE_ALIASES.find(([re]) => re.test(lower) || re.test(site.toLowerCase()));
+    if (alias) site = alias[1];
+    // GitHub page titles that don't say "GitHub": "owner/repo", "owner/repo: description", "Contributors to owner/repo", "owner repositories".
+    else if (/^[\w.-]+\/[\w.-]+([:@]|$)|^contributors to [\w.-]+\/|^[\w.-]+ repositories$/i.test(site)) site = 'GitHub';
+    else if (/^[\w-]+(\.[\w-]+)+\/\S*/.test(site)) site = site.split('/')[0]; // "site.com/path" -> "site.com"
     if (site.length > 32) site = `${site.slice(0, 30)}…`;
     return { key: site, detail: t };
   }
-  const app = (seg.app || seg.exe || 'Unknown').trim();
+  const app = (seg.app || seg.exe || '').trim() || 'Desktop';
   return { key: app.length > 32 ? `${app.slice(0, 30)}…` : app, detail: seg.title || '' };
 }
 
-export function categorize(seg, info, overrides = {}) {
-  if (seg.idle) return 'away';
-  if (overrides[info.key]) return overrides[info.key];
+/**
+ * Category for one record, and where it came from:
+ * your own choice ("you") > built-in rules ("rule") > the AI's answer ("ai") > "neutral" by default ("unknown").
+ */
+export function categorize(seg, info, overrides = {}, aiCats = {}) {
+  if (seg.idle) return { cat: 'away', source: 'rule' };
+  if (overrides[info.key]) return { cat: overrides[info.key], source: 'you' };
   // Browsers: judge by site + page title. Apps: judge by app/exe name only (not file names).
-  const hay = ` ${seg.exe} ${info.key} ${isBrowser(seg) ? info.detail : seg.app} `.toLowerCase();
-  if (isBrowser(seg) && RULES.distracting.some((w) => hay.includes(w))) return 'distracting';
-  for (const cat of ['communication', 'productive', 'distracting']) {
-    if (RULES[cat].some((w) => hay.includes(w))) return cat;
+  const hay = `${seg.exe} | ${info.key} | ${isBrowser(seg) ? info.detail : seg.app}`;
+  if (isBrowser(seg) && RULE_RE.distracting.test(hay)) return { cat: 'distracting', source: 'rule' };
+  for (const cat of ['communication', 'productive', 'distracting', 'neutral']) {
+    if (RULE_RE[cat].test(hay)) return { cat, source: 'rule' };
   }
-  return 'neutral';
+  if (aiCats[info.key]) return { cat: aiCats[info.key], source: 'ai' };
+  return { cat: 'neutral', source: 'unknown' };
 }
 
-export function analyze(segments, overrides) {
+export function analyze(segments, overrides = {}, aiCats = {}) {
   const items = segments
     .map((s) => {
       const info = describe(s);
-      return { ...s, ...info, cat: categorize(s, info, overrides), dur: Math.max(0, s.end - s.start) };
+      const { cat, source } = categorize(s, info, overrides, aiCats);
+      return { ...s, ...info, cat, source, dur: Math.max(0, s.end - s.start) };
     })
     .filter((x) => x.dur > 0)
     .sort((a, b) => a.start - b.start);
@@ -81,7 +150,7 @@ export function analyze(segments, overrides) {
     if (it.cat === 'away') continue;
     let g = byKey.get(it.key);
     if (!g) {
-      g = { key: it.key, cat: it.cat, ms: 0, details: new Map(), browser: isBrowser(it) };
+      g = { key: it.key, cat: it.cat, source: it.source, ms: 0, details: new Map(), browser: isBrowser(it) };
       byKey.set(it.key, g);
     }
     g.ms += it.dur;
@@ -116,7 +185,7 @@ export function analyze(segments, overrides) {
 
   let worstHour = null;
   hourly.forEach((h, i) => {
-    if (h.distracting > 5 * 60000 && (!worstHour || h.distracting > hourly[worstHour].distracting)) worstHour = i;
+    if (h.distracting > 5 * 60000 && (worstHour === null || h.distracting > hourly[worstHour].distracting)) worstHour = i;
   });
 
   return {
@@ -166,10 +235,18 @@ export function demoDay(day) {
     [28, 'idea64', 'IntelliJ IDEA', 'orders-service – KafkaConsumer.kt'],
     [10, 'OUTLOOK', 'Microsoft Outlook', 'Inbox - Outlook'],
   ];
+  // Vary each day a little (the same day always looks the same), with shorter Fridays and Saturdays.
+  let seed = y * 372 + m * 31 + d;
+  const rnd = () => {
+    seed = (seed * 9301 + 49297) % 233280;
+    return seed / 233280;
+  };
+  const weekend = [5, 6].includes(new Date(y, m - 1, d).getDay());
   let t = base;
   const now = Date.now();
   const out = [];
-  for (const [min, exe, app, title] of plan) {
+  for (const [baseMin, exe, app, title] of plan) {
+    const min = Math.max(3, Math.round(baseMin * (0.5 + rnd()) * (weekend ? 0.35 : 1)));
     const end = t + min * 60000;
     if (t > now) break;
     out.push({ exe: exe === 'idle' ? '' : exe, app, title, start: t, end: Math.min(end, now), idle: exe === 'idle' });
