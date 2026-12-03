@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertTriangle, ChevronDown, Monitor, Globe, Radio, PauseCircle } from 'lucide-react';
 import { api, isDesktop, fmtClock, usePersistent } from '../lib.js';
 import { analyze, CATS, CAT_ORDER, demoDay, hourLabel, nextCat } from '../activity.js';
+import { classifyUnknown, useAiCategories } from '../ai.js';
 
 function fmtDur(ms) {
   const min = Math.round(ms / 60000);
@@ -222,9 +223,16 @@ function AppList({ a, onCycle }) {
                 e.stopPropagation();
                 onCycle(g.key, nextCat(g.cat));
               }}
-              title="Click to change the category"
+              title={
+                g.source === 'ai'
+                  ? 'Sorted by AI. Click to change it.'
+                  : g.source === 'you'
+                    ? 'You chose this. Click to change it.'
+                    : 'Click to change the category'
+              }
             >
               {CATS[g.cat].label}
+              {g.source === 'ai' && <span className="ai-tag">AI</span>}
             </button>
             <div className="app-time">{fmtDur(g.ms)}</div>
             <ChevronDown size={16} className="app-chevron" />
@@ -262,8 +270,14 @@ function AppList({ a, onCycle }) {
 export default function ActivityPanel({ day, isToday }) {
   const segments = useActivity(day, isToday);
   const [overrides, setOverrides] = usePersistent('fn.categories', {});
-  const a = useMemo(() => (segments ? analyze(segments, overrides) : null), [segments, overrides]);
+  const aiCats = useAiCategories();
+  const a = useMemo(() => (segments ? analyze(segments, overrides, aiCats) : null), [segments, overrides, aiCats]);
   const onCycle = (key, cat) => setOverrides((o) => ({ ...o, [key]: cat }));
+
+  // Ask the AI (if it's on) about apps and sites no rule recognises.
+  useEffect(() => {
+    if (a) classifyUnknown(a.apps);
+  }, [a]);
 
   const head = (
     <div className="section-head">
@@ -272,7 +286,7 @@ export default function ActivityPanel({ day, isToday }) {
         <p className="muted small">Recorded every few seconds from the app or website in front of you.</p>
       </div>
       <div className="section-actions">
-        {!isDesktop && <span className="demo-badge">Demo data</span>}
+        {!isDesktop && !new URLSearchParams(window.location.search).has('screenshot') && <span className="demo-badge">Demo data</span>}
         <TrackingToggle />
       </div>
     </div>

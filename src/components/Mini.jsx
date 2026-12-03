@@ -14,6 +14,13 @@ export default function Mini() {
 
   useEffect(() => {
     document.body.classList.add('mini-body');
+    // Browser-only demo for screenshots: `?demo=1#mini` (add `&expanded=1` for the open pill). Ignored in the desktop app.
+    const params = new URLSearchParams(window.location.search);
+    if (!isDesktop && params.has('demo')) {
+      const total = 25 * 60000;
+      setTimer({ mode: 'focus', task: 'Fix the order sync bug', durationMs: total, endAt: Date.now() + total * 0.4, remainingMs: total * 0.4, paused: false });
+      setExpanded(params.has('expanded'));
+    }
     api.getState().then((s) => s && setTimer(s));
     const offState = api.onState(setTimer);
     const offExpand = api.onMiniExpand(setExpanded);

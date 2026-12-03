@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sun, Timer, BarChart3, PictureInPicture2 } from 'lucide-react';
+import { Sun, Timer, BarChart3, FileText, Settings, PictureInPicture2 } from 'lucide-react';
 import { fmt, remainingOf, useNow } from '../lib.js';
 import LogoMark from './LogoMark.jsx';
 
@@ -7,6 +7,8 @@ const items = [
   { id: 'today', label: 'Today', icon: Sun, color: '#e89a0c' },
   { id: 'focus', label: 'Focus', icon: Timer, color: '#ee3d24' },
   { id: 'insights', label: 'Insights', icon: BarChart3, color: '#2756f0' },
+  { id: 'reports', label: 'Reports', icon: FileText, color: '#18a065' },
+  { id: 'settings', label: 'Settings', icon: Settings, color: '#5b6474' },
 ];
 
 export default function Sidebar({ view, setView, timer, miniOpen, onToggleMini }) {

@@ -102,7 +102,31 @@ function Minutes({ value }) {
   );
 }
 
-export default function TodayView({ sessions, plans, setPlans, onStart, timer }) {
+function ReportBanner({ report, onOpenReport, onReportSeen }) {
+  if (!report?.report) return null;
+  return (
+    <div className="report-banner">
+      <div>
+        <b>Your weekly report is ready</b>
+        <span>{report.report.headline}</span>
+      </div>
+      <button
+        className="btn-primary"
+        onClick={() => {
+          onReportSeen();
+          onOpenReport();
+        }}
+      >
+        Read it
+      </button>
+      <button className="link-btn" onClick={onReportSeen}>
+        Later
+      </button>
+    </div>
+  );
+}
+
+export default function TodayView({ sessions, plans, setPlans, onStart, timer, report, onOpenReport, onReportSeen }) {
   const key = dayKey();
   const plan = plans[key] ?? emptyPlan(key);
   const todays = sessions.filter((s) => dayKey(s.start) === key);
@@ -120,6 +144,8 @@ export default function TodayView({ sessions, plans, setPlans, onStart, timer })
         <Greeting />
         <p className="sub">{dateLabel}. Pick three things that matter today, then work on one at a time.</p>
       </header>
+
+      <ReportBanner report={report} onOpenReport={onOpenReport} onReportSeen={onReportSeen} />
 
       <div className="readout">
         <div className="readout-item">

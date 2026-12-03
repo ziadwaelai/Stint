@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api, playChime } from '../lib.js';
+import { api, isDesktop, playChime } from '../lib.js';
 import Celebration from './Celebration.jsx';
 
 // The always-on-top popup shown in the middle of the screen when a session or break ends
@@ -9,6 +9,11 @@ export default function Alert() {
 
   useEffect(() => {
     document.body.classList.add('alert-body');
+    // Browser-only demo for screenshots: `?demo=1#alert`. Ignored in the desktop app.
+    if (!isDesktop && new URLSearchParams(window.location.search).has('demo')) {
+      setData({ type: 'focus', task: 'Fix the order sync bug', minutes: 25 });
+      return undefined;
+    }
     api.getAlert().then((d) => {
       setData(d);
       playChime();
