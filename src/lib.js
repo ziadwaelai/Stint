@@ -24,6 +24,14 @@ export const api = window.focusApi ?? {
   alertCommand: noop,
   onAlertCommand: unsub,
   getActivity: null, // no tracker outside Electron; Insights shows demo data
+  // No AI outside the desktop app.
+  aiStatus: async () => ({ enabled: false, wanted: false, hasKey: false, keyHint: '', role: 'Software engineer', lisanAvailable: false }),
+  aiSet: async () => ({ error: 'AI is only available in the desktop app.' }),
+  aiImportLisan: async () => ({ error: 'AI is only available in the desktop app.' }),
+  aiCategories: async () => ({}),
+  aiClassify: async () => ({}),
+  aiClear: async () => {},
+  aiReport: async () => ({ error: 'AI is only available in the desktop app.' }),
   getTracking: async () => true,
   setTracking: noop,
   onTrackingChanged: unsub,

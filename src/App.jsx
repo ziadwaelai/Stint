@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { api, IDLE, isDesktop, playChime, remainingOf, fmt, uid, usePersistent } from './lib.js';
+import { api, dayKey, IDLE, isDesktop, playChime, remainingOf, fmt, uid, usePersistent } from './lib.js';
 import Sidebar from './components/Sidebar.jsx';
 import TodayView from './components/TodayView.jsx';
 import FocusView from './components/FocusView.jsx';
 import InsightsView from './components/InsightsView.jsx';
 import Celebration from './components/Celebration.jsx';
+import SettingsView from './components/SettingsView.jsx';
+import ReportsView from './components/ReportsView.jsx';
+import { generateReport, reportId, windowEnd } from './report.js';
 
 const pageMotion = {
   initial: { opacity: 0 },
@@ -18,7 +21,7 @@ export default function App() {
   // `?view=focus` or `?view=insights` opens a specific screen (handy for screenshots and the browser preview).
   const [view, setView] = useState(() => {
     const v = new URLSearchParams(window.location.search).get('view');
-    return ['today', 'focus', 'insights'].includes(v) ? v : 'today';
+    return ['today', 'focus', 'insights', 'reports', 'settings'].includes(v) ? v : 'today';
   });
   const [timer, setTimer] = usePersistent('fn.timer', IDLE);
   const [sessions, setSessions] = usePersistent('fn.sessions', []);
@@ -28,6 +31,52 @@ export default function App() {
   const lastTask = useRef(timer.mode === 'focus' ? timer.task : '');
 
   const running = timer.mode !== 'idle' && !timer.paused;
+
+  // ---------- Weekly reports: one per 7-day window, saved so you can look back week by week ----------
+  // The report for the 7 days ending yesterday is written the first time the app opens each day.
+  const [reports, setReports] = usePersistent('fn.reports', {});
+  const [reportSeen, setReportSeen] = usePersistent('fn.reportSeen', '');
+  const [generatingId, setGeneratingId] = useState(null);
+  const busy = useRef(false);
+  const makeReport = useCallback(
+    async (end) => {
+      if (busy.current) return; // one at a time, to save the free AI quota
+      busy.current = true;
+      const id = reportId(end);
+      setGeneratingId(id);
+      try {
+        let next;
+        try {
+          next = await generateReport(end, JSON.parse(localStorage.getItem('fn.sessions') || '[]'));
+        } catch (err) {
+          next = { id, generatedAt: Date.now(), report: null, source: 'empty', error: err.message };
+        }
+        // Keep the last 26 weeks.
+        setReports((all) => Object.fromEntries(Object.entries({ ...all, [id]: next }).sort().slice(-26)));
+        if (id === reportId(windowEnd(0)) && next.report && !document.hasFocus()) api.notify('Your weekly report is ready', next.report.headline);
+      } finally {
+        busy.current = false;
+        setGeneratingId(null);
+      }
+    },
+    [setReports],
+  );
+  useEffect(() => {
+    const check = () => {
+      const all = JSON.parse(localStorage.getItem('fn.reports') || '{}');
+      const end = windowEnd(0);
+      if (!all[reportId(end)]) makeReport(end);
+    };
+    check();
+    const timerId = setInterval(check, 30 * 60000); // also catches a new day while the app stays open
+    return () => clearInterval(timerId);
+  }, [makeReport]);
+  const latest = reports[reportId(windowEnd(0))];
+  const reportProps = {
+    report: latest && reportSeen !== latest.id ? latest : null,
+    onReportSeen: () => latest && setReportSeen(latest.id),
+    onOpenReport: () => setView('reports'),
+  };
 
   const record = useCallback(
     (t, elapsedMs, completed) => {
@@ -163,7 +212,7 @@ export default function App() {
       <main className="content">
         <AnimatePresence mode="wait">
           <motion.div key={view} className="page" {...pageMotion}>
-            {view === 'today' && <TodayView {...shared} />}
+            {view === 'today' && <TodayView {...shared} {...reportProps} />}
             {view === 'focus' && (
               <FocusView
                 {...shared}
@@ -175,6 +224,16 @@ export default function App() {
               />
             )}
             {view === 'insights' && <InsightsView {...shared} />}
+            {view === 'reports' && (
+              <ReportsView
+                reports={reports}
+                generatingId={generatingId}
+                onGenerate={makeReport}
+                onOpenSettings={() => setView('settings')}
+                onSeen={reportProps.onReportSeen}
+              />
+            )}
+            {view === 'settings' && <SettingsView />}
           </motion.div>
         </AnimatePresence>
       </main>
